@@ -1006,7 +1006,12 @@ async function sendQrPayment(page, { account, amount }) {
     await shot(page, 'qr-04-da-chon-tai-khoan');
 
     // --- Điền "Số tiền" rồi ĐỌC LẠI để xác nhận ---
-    const soTienControl = fieldControl('Số tiền');
+    // fieldControl can resolve to Vuetify's wrapping div. Fill/read only
+    // its actual input (or the control itself for a plain HTML input).
+    const soTienControl = fieldControl('Số tiền')
+      .locator('xpath=descendant-or-self::input[not(@type="hidden")]');
+    await waitUntil(page, 'ô "Số tiền" sẵn sàng nhập', async () =>
+      await soTienControl.count() === 1 && await soTienControl.isVisible() && await soTienControl.isEditable());
     await soTienControl.fill(String(amount));
     await waitUntil(page, 'ô "Số tiền" đã điền đúng', async () =>
       (await readControlText(soTienControl)).replace(/[^\d]/g, '') === String(amount));
