@@ -280,6 +280,45 @@ Mọi selector tập trung trong [`local-runner/salework.js`](local-runner/salew
 
 Sửa nội dung mặc định trong [`shared/messageTemplate.js`](shared/messageTemplate.js). Nếu đơn đã có sẵn "ND báo hàng" thì hệ thống ưu tiên dùng nguyên văn nội dung đó.
 
+## Tự tạo mã QR chuyển khoản sau khi báo hàng 🆕🧪 (đang thử nghiệm)
+
+Sau khi gửi xong tin báo hàng, nếu nội dung còn khoản cần thu, bot có thể tự mở modal **"Tạo mã
+QR chuyển khoản"** của zalo.basso.vn (icon ⊞ trên thanh soạn tin), điền đúng **Số tiền** và chọn
+đúng **Tài khoản nhận**, rồi bấm **Gửi QR** — khỏi phải thao tác tay.
+
+**Mặc định TẮT** (`QR_PAYMENT_ENABLED=false`) — bật thật sự **chỉ sau khi** đã chạy thử trên máy
+runner (`npm run local:debug`, có cửa sổ + ảnh chụp từng bước trong `screenshots/qr-*.png`) và xác
+nhận đúng tài khoản/số tiền. Selector mở modal + 2 dropdown ("Nhóm khách", "Tài khoản nhận") trong
+[`local-runner/salework.js`](local-runner/salework.js) (`sendQrPayment`) viết theo cấu trúc suy đoán
+từ ảnh chụp, **chưa chạy thử trên giao diện thật** — cần kiểm tra lại trước khi bật, giống lưu ý
+selector Facebook ở mục trên.
+
+**Lấy số tiền từ nội dung báo hàng** (`shared/qrPayment.js`), nội dung chỉ dùng 1 trong 2 mẫu
+(không trộn lẫn):
+- `Còn lại: 331,003`
+- `Công nợ hàng đã về VN: 2,651,135` (khác dòng "Công nợ hàng chưa về VN" ngay dưới — không gửi QR
+  theo số đó)
+
+Chỉ tự gửi QR khi số tiền tìm được **lớn hơn 0 và dưới ngưỡng** (mặc định 5,000,000đ, đổi qua
+`QR_PAYMENT_MAX_AMOUNT`). Không tìm thấy số tiền, số tiền = 0, hoặc từ ngưỡng trở lên → bỏ qua
+bước QR (tin báo hàng vẫn gửi bình thường).
+
+**Chọn đúng Tài khoản nhận**: mỗi (tài khoản Zalo đang gửi + "Nhóm khách" hiện có trên modal — bot
+chỉ ĐỌC, không tự chọn) tra ra 1 tài khoản ngân hàng khác nhau, khai báo qua `.env`:
+
+```
+QR_PAYMENT_ENABLED=true
+QR_PAYMENT_MAX_AMOUNT=5000000
+QR_PAYMENT_BANK_MAP={"Zalo Linh":{"Sỉ vừa":"MB - NL - 311199011"}}
+```
+
+Không khớp được mapping (tài khoản Zalo hoặc Nhóm khách chưa khai báo) → bỏ qua, log
+`KHONG_CO_MAPPING_NGAN_HANG`, không gửi QR sai. Trước khi bấm "Gửi QR", bot **đọc lại** giá trị đã
+chọn ở "Tài khoản nhận" và đã điền ở "Số tiền" để so khớp — sai thì huỷ (`QR_SAI_TAI_KHOAN_NGAN_HANG`),
+không gửi liều. Lỗi ở bước QR không làm hỏng tin báo hàng đã gửi thành công trước đó.
+
+Kiểm tra offline (không cần trình duyệt): `node --test scripts/test-qr-payment.js`.
+
 ## API tóm tắt
 
 | Method | Path | Mô tả |

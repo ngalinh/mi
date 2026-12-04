@@ -1,0 +1,48 @@
+'use strict';
+
+/**
+ * Trích số tiền cần thanh toán từ nội dung báo hàng, để tự tạo mã QR chuyển khoản.
+ *
+ * Nội dung báo hàng chỉ dùng 1 trong 2 mẫu (không trộn lẫn trong cùng 1 đơn):
+ *   - "Còn lại: 331,003"
+ *   - "Công nợ hàng đã về VN: 2,651,135" (khác dòng "Công nợ hàng chưa về VN" — không khớp vì thiếu "đã")
+ */
+
+const AMOUNT_PATTERNS = [
+  /còn lại\s*:\s*([\d.,]+)/i,
+  /công nợ hàng đã về vn\s*:\s*([\d.,]+)/i,
+];
+
+/**
+ * @param {string} message - nội dung báo hàng (ND báo hàng)
+ * @returns {number|null} số tiền (VND) hoặc null nếu không tìm thấy dòng nào khớp
+ */
+function extractRemainingAmount(message) {
+  const text = String(message || '');
+  for (const pattern of AMOUNT_PATTERNS) {
+    const match = text.match(pattern);
+    if (match) {
+      const digits = match[1].replace(/[^\d]/g, '');
+      if (digits) return Number(digits);
+    }
+  }
+  return null;
+}
+
+/**
+ * Quyết định có tự tạo mã QR chuyển khoản hay không.
+ * @param {string} message
+ * @param {object} [opts]
+ * @param {number} [opts.maxAmount=5000000] - chỉ gửi QR cho khoản DƯỚI mức này
+ * @returns {{send: boolean, amount: number|null, reason: string}}
+ */
+function shouldSendQr(message, opts = {}) {
+  const maxAmount = opts.maxAmount || 5000000;
+  const amount = extractRemainingAmount(message);
+  if (amount === null) return { send: false, amount, reason: 'KHONG_THAY_SO_TIEN' };
+  if (amount <= 0) return { send: false, amount, reason: 'DA_THANH_TOAN_DU' };
+  if (amount >= maxAmount) return { send: false, amount, reason: 'VUOT_NGUONG' };
+  return { send: true, amount, reason: 'OK' };
+}
+
+module.exports = { extractRemainingAmount, shouldSendQr };

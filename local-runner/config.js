@@ -50,4 +50,17 @@ module.exports = {
   // File override chế độ TEST an toàn (testMode + testPhones) — chỉnh qua UI /api/test-mode,
   // có hiệu lực NGAY không cần restart. Chưa có file -> dùng TEST_MODE/TEST_PHONES trong .env.
   testModeFile: path.join(__dirname, '..', 'config', 'test-mode.json'),
+  // --- Tự tạo mã QR chuyển khoản sau khi báo hàng (xem shared/qrPayment.js) ---
+  // Mặc định TẮT: bật `true` chỉ sau khi đã test tay trên máy runner thật (xem README).
+  qrPayment: {
+    enabled: String(process.env.QR_PAYMENT_ENABLED || 'false').toLowerCase() === 'true',
+    // Chỉ tự gửi QR cho khoản DƯỚI mức này (VND).
+    maxAmount: parseInt(process.env.QR_PAYMENT_MAX_AMOUNT || '5000000', 10),
+    // JSON: { "<tên account Zalo trong dropdown>": { "<Nhóm khách>": "<Tài khoản nhận>" } }
+    // vd: {"Zalo Linh":{"Sỉ vừa":"MB - NL - 311199011"}}
+    bankAccountMap: (() => {
+      try { return JSON.parse(process.env.QR_PAYMENT_BANK_MAP || '{}'); }
+      catch { return {}; }
+    })(),
+  },
 };

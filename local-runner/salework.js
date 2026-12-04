@@ -7,6 +7,7 @@ const path = require('path');
 const config = require('./config');
 const { prepareWithRetry } = require('./sendRecovery');
 const { waitUntil, waitControl, notBusy } = require('./bassoReady');
+const { shouldSendQr } = require('../shared/qrPayment');
 const SEARCH_SELECTOR = 'input[placeholder*="Tìm kiếm"], input[placeholder*="tìm kiếm"], input[placeholder*="Search"], input[type="search"]';
 const COMPOSER_SELECTOR = 'textarea.msg-textarea, textarea[placeholder*="Nhập tin nhắn"], textarea:visible';
 
@@ -938,6 +939,98 @@ async function typeAndSend(page, message, imagePaths = [], onImageSent = null, o
 }
 
 /**
+ * Tự tạo mã QR chuyển khoản sau khi báo hàng (modal "Tạo mã QR chuyển khoản" của zalo.basso.vn).
+ *
+ * ⚠️ CHƯA XÁC NHẬN TRÊN GIAO DIỆN THẬT (giống ghi chú selector Facebook trong README) — nút mở
+ * modal và cách đọc/chọn 2 dropdown ("Nhóm khách", "Tài khoản nhận") viết theo cấu trúc Vuetify
+ * suy đoán từ ảnh chụp, CẦN chạy `npm run local:debug` kiểm tra lại từng bước (ảnh ở screenshots/)
+ * trước khi bật `QR_PAYMENT_ENABLED=true` cho luồng thật. Tắt mặc định để không gửi QR sai.
+ *
+ * Không throw ra ngoài: lỗi/không khớp mapping chỉ bỏ qua bước QR (tin báo hàng coi như đã gửi
+ * xong), tránh biến 1 lỗi UI nhỏ thành NEEDS_CHECK cho cả lượt báo hàng đã thành công.
+ *
+ * @param {import('playwright').Page} page
+ * @param {object} p
+ * @param {string} p.account - tên account Zalo đang gửi (để tra bankAccountMap)
+ * @param {number} p.amount  - số tiền cần điền vào ô "Số tiền"
+ * @returns {Promise<{sent:boolean, reason:string, amount:number, bankAccount?:string, nhomKhach?:string}>}
+ */
+async function sendQrPayment(page, { account, amount }) {
+  const QR_DIALOG_TEXT = 'Tạo mã QR chuyển khoản';
+  try {
+    const trigger = [
+      page.getByRole('button', { name: /tạo mã qr/i }),
+      page.locator('[title*="Tạo mã QR" i]'),
+      page.locator('[aria-label*="Tạo mã QR" i]'),
+    ];
+    let opened = false;
+    for (const candidate of trigger) {
+      const btn = candidate.first();
+      if (await btn.count().catch(() => 0)) {
+        await btn.click({ timeout: 5000 }).catch(() => {});
+        opened = true;
+        break;
+      }
+    }
+    if (!opened) return { sent: false, reason: 'QR_KHONG_THAY_NUT_MO', amount };
+
+    const dialog = page.locator('.v-dialog:visible, [role="dialog"]:visible').filter({ hasText: QR_DIALOG_TEXT }).first();
+    await waitUntil(page, 'modal "Tạo mã QR chuyển khoản"', async () => await dialog.isVisible().catch(() => false));
+    await shot(page, 'qr-01-modal-opened');
+
+    const fieldControl = (labelText) => dialog.locator(`:text-is("${labelText}")`)
+      .locator('xpath=following::*[self::input or self::select or contains(@class,"v-select") or contains(@class,"v-field")][1]')
+      .first();
+    const readControlText = async (control) =>
+      (await control.inputValue().catch(() => '') || await control.innerText().catch(() => '') || '').trim();
+
+    // --- Đọc "Nhóm khách" hiện tại (chat tool tự gán theo khách, bot chỉ ĐỌC không tự chọn) ---
+    const nhomKhachControl = fieldControl('Nhóm khách');
+    const nhomKhach = await readControlText(nhomKhachControl);
+    const bankAccount = config.qrPayment.bankAccountMap?.[account]?.[nhomKhach];
+    if (!bankAccount) {
+      await shot(page, 'qr-02-khong-co-mapping');
+      await dialog.locator('button:has-text("Hủy"), button:has-text("Huỷ"), button[aria-label="close"], .v-dialog :text-is("×")').first().click({ timeout: 3000 }).catch(() => {});
+      return { sent: false, reason: 'KHONG_CO_MAPPING_NGAN_HANG', amount, nhomKhach };
+    }
+
+    // --- Chọn đúng "Tài khoản nhận" rồi ĐỌC LẠI để xác nhận (không tin mù kết quả click) ---
+    const taiKhoanControl = fieldControl('Tài khoản nhận');
+    const currentBank = await readControlText(taiKhoanControl);
+    if (currentBank !== bankAccount) {
+      await taiKhoanControl.click({ timeout: 5000 });
+      const option = page.locator('.v-list-item, [role="option"]').filter({ hasText: bankAccount }).first();
+      await waitUntil(page, `tuỳ chọn tài khoản nhận "${bankAccount}"`, async () => await option.isVisible().catch(() => false));
+      await option.click({ timeout: 5000 });
+      const confirmedBank = await readControlText(taiKhoanControl);
+      if (confirmedBank !== bankAccount) {
+        await shot(page, 'qr-03-sai-tai-khoan-nhan');
+        return { sent: false, reason: 'QR_SAI_TAI_KHOAN_NGAN_HANG', amount, nhomKhach, bankAccount };
+      }
+    }
+    await shot(page, 'qr-04-da-chon-tai-khoan');
+
+    // --- Điền "Số tiền" rồi ĐỌC LẠI để xác nhận ---
+    const soTienControl = fieldControl('Số tiền');
+    await soTienControl.fill(String(amount));
+    await waitUntil(page, 'ô "Số tiền" đã điền đúng', async () =>
+      (await readControlText(soTienControl)).replace(/[^\d]/g, '') === String(amount));
+    await shot(page, 'qr-05-da-dien-so-tien');
+
+    // --- Bấm "Gửi QR" ---
+    const sendBtn = dialog.locator('button:has-text("Gửi QR")').first();
+    await sendBtn.click({ timeout: 5000 });
+    await waitUntil(page, 'modal QR đóng sau khi gửi', async () => !(await dialog.isVisible().catch(() => false)));
+    await shot(page, 'qr-06-da-gui');
+
+    return { sent: true, reason: 'OK', amount, nhomKhach, bankAccount };
+  } catch (err) {
+    await shot(page, 'qr-99-loi');
+    return { sent: false, reason: `LOI: ${err.message}`, amount };
+  }
+}
+
+/**
  * Hàm chính: gửi 1 tin nhắn báo hàng về.
  * @param {object} p
  * @param {string} p.profile         - tên profile (account zalo) để load session
@@ -964,6 +1057,8 @@ async function sendBaoHang({ profile = 'default', account, keyword, name, messag
   return withProfileLock(profile, async () => {
     let sending = false;
     let evidence;
+    let resolvedAccount;
+    let qrPayment;
     try {
       const { page } = await prepareWithRetry(profile, async page => {
         await gotoSalework(page);
@@ -973,6 +1068,7 @@ async function sendBaoHang({ profile = 'default', account, keyword, name, messag
         // HUỶ gửi nếu không xác minh được đúng tài khoản — thà báo lỗi rõ ràng còn hơn âm thầm gửi
         // bằng tài khoản mặc định ("Tất cả Zalo") → gửi nhầm khách của tài khoản khác.
         const acct = account || config.defaultZaloAccount;
+        resolvedAccount = acct;
         if (acct) {
           const ok = await selectZaloAccount(page, acct);
           if (!ok) {
@@ -1008,6 +1104,19 @@ async function sendBaoHang({ profile = 'default', account, keyword, name, messag
 
       // Ảnh + text đã hoàn tất; xoá checkpoint để một yêu cầu gửi mới độc lập vẫn hoạt động.
       if (checkpointKey) clearImageCheckpoint(checkpointKey);
+
+      // Tự tạo mã QR chuyển khoản — CHỈ khi đã bật qua QR_PAYMENT_ENABLED (mặc định tắt, xem
+      // README) và nội dung có số tiền cần thanh toán dưới ngưỡng. Lỗi ở bước này KHÔNG được
+      // làm fail tin báo hàng đã gửi thành công (xem ghi chú trong sendQrPayment).
+      if (config.qrPayment.enabled && message) {
+        const qr = shouldSendQr(message, { maxAmount: config.qrPayment.maxAmount });
+        if (qr.send) {
+          qrPayment = await sendQrPayment(page, { account: resolvedAccount, amount: qr.amount });
+          if (!qrPayment.sent) console.warn(`[zalo] QR chuyển khoản bỏ qua: ${qrPayment.reason}`);
+        } else {
+          qrPayment = { sent: false, reason: qr.reason, amount: qr.amount };
+        }
+      }
     } catch (err) {
       if (sending && !/^(NEEDS_CHECK|KHONG_XAC_NHAN_DA_GUI):/.test(err.message)) throw new Error(`NEEDS_CHECK: chưa xác định kết quả gửi; kiểm tra hội thoại trước khi gửi lại. ${err.message}`);
       throw err;
@@ -1018,7 +1127,7 @@ async function sendBaoHang({ profile = 'default', account, keyword, name, messag
         catch (err) { throw new Error((sending ? 'NEEDS_CHECK: gửi đã chạy nhưng đóng browser lỗi. ' : 'ACCOUNT_UNAVAILABLE: ') + err.message); }
       }
     }
-    return { ok: true, confirmation: evidence };
+    return { ok: true, confirmation: evidence, qrPayment };
   });
 }
 
@@ -1042,4 +1151,4 @@ async function checkLoggedIn(profile = 'default') {
   });
 }
 
-module.exports = { sendBaoHang, gotoSalework, ensureLoggedIn, listZaloAccounts, checkLoggedIn, loginCredsFor };
+module.exports = { sendBaoHang, gotoSalework, ensureLoggedIn, listZaloAccounts, checkLoggedIn, loginCredsFor, sendQrPayment };

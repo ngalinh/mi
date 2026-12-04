@@ -1,0 +1,70 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { extractRemainingAmount, shouldSendQr } = require('../shared/qrPayment');
+
+const CON_LAI_DUOI_NGUONG = [
+  'Dạ hà văn hải ơi, đơn hàng của mình đã về VN.',
+  'Tổng tiền hàng: 1,146,290',
+  '- Đã thanh toán: 815,287',
+  '- Còn lại: 331,003',
+].join('\n');
+
+const CON_LAI_TREN_NGUONG = CON_LAI_DUOI_NGUONG.replace('331,003', '6,000,000');
+
+const CONG_NO_DUOI_NGUONG = [
+  'Anh/Chị Tống Khánh Ly ơi, đơn hàng của mình đã về VN.',
+  'Tổng công nợ (đã bao gồm phí vận chuyển): 60,728,828',
+  '- Công nợ hàng đã về VN: 2,651,135',
+  '- Công nợ hàng chưa về VN: 58,077,693',
+].join('\n');
+
+const KHONG_CO_SO_TIEN = 'Dạ shop báo hàng đã về kho, chưa có công nợ gì ạ.';
+
+test('extractRemainingAmount: bắt đúng "Còn lại"', () => {
+  assert.equal(extractRemainingAmount(CON_LAI_DUOI_NGUONG), 331003);
+});
+
+test('extractRemainingAmount: bắt đúng "Công nợ hàng đã về VN", không nhầm dòng "chưa về VN"', () => {
+  assert.equal(extractRemainingAmount(CONG_NO_DUOI_NGUONG), 2651135);
+});
+
+test('extractRemainingAmount: không có dòng nào khớp -> null', () => {
+  assert.equal(extractRemainingAmount(KHONG_CO_SO_TIEN), null);
+});
+
+test('shouldSendQr: dưới ngưỡng 5tr -> gửi', () => {
+  assert.deepEqual(shouldSendQr(CON_LAI_DUOI_NGUONG), { send: true, amount: 331003, reason: 'OK' });
+  assert.deepEqual(shouldSendQr(CONG_NO_DUOI_NGUONG), { send: true, amount: 2651135, reason: 'OK' });
+});
+
+test('shouldSendQr: từ 5tr trở lên -> không gửi', () => {
+  const r = shouldSendQr(CON_LAI_TREN_NGUONG);
+  assert.equal(r.send, false);
+  assert.equal(r.reason, 'VUOT_NGUONG');
+  assert.equal(r.amount, 6000000);
+});
+
+test('shouldSendQr: đúng mốc ngưỡng (bằng maxAmount) -> không gửi', () => {
+  const r = shouldSendQr('Còn lại: 5,000,000', { maxAmount: 5000000 });
+  assert.equal(r.send, false);
+  assert.equal(r.reason, 'VUOT_NGUONG');
+});
+
+test('shouldSendQr: không có số tiền -> không gửi', () => {
+  const r = shouldSendQr(KHONG_CO_SO_TIEN);
+  assert.equal(r.send, false);
+  assert.equal(r.reason, 'KHONG_THAY_SO_TIEN');
+});
+
+test('shouldSendQr: số tiền = 0 (đã thanh toán đủ) -> không gửi', () => {
+  const r = shouldSendQr('Còn lại: 0');
+  assert.equal(r.send, false);
+  assert.equal(r.reason, 'DA_THANH_TOAN_DU');
+});
+
+test('shouldSendQr: maxAmount tuỳ chỉnh qua opts', () => {
+  const r = shouldSendQr('Còn lại: 2,000,000', { maxAmount: 1000000 });
+  assert.equal(r.send, false);
+  assert.equal(r.reason, 'VUOT_NGUONG');
+});
