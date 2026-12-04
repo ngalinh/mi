@@ -82,10 +82,10 @@ for (const kind of ['hang', 'ship']) {
       } } });
     await h.notify.notifyOrders([1, 2].map(id => ({ id, phone: String(id), noiDungBaoHang: 'old debt' })), { kind });
     const sends = h.requests.filter(r => r.path.endsWith('/send'));
-    assert.deepEqual(sends.map(r => r.message), ['debt 1', 'debt 2', 'debt 3']);
-    assert.equal(reads, 3); // no content reads for discovery/deferred work
-    assert.equal(h.reports[0].message, 'debt 3');
-    assert.equal(h.reports[1].message, 'debt 2');
+    assert.deepEqual(sends.map(r => r.message), ['debt 1', 'debt 2', 'debt 3', 'debt 4']);
+    assert.equal(reads, 4); // no content reads for discovery/deferred work
+    assert.equal(h.reports[0].message, 'debt 4');
+    assert.equal(h.reports[1].message, 'debt 3');
   });
   for (const state of ['error', 'empty', 'missing']) {
     test(`${kind}: ${state} fresh content never sends old debt`, async () => {
@@ -116,7 +116,7 @@ for (const kind of ['hang', 'ship', 'shipping-management']) {
     assert.equal(h.reports.length, 3);
     assert.ok(h.reports.every(r => r.status === 'success'));
     assert.deepEqual(h.requests.map(r => [r.path, r.profile, r.keyword]), [
-      ['/api/zalo/send', 'X', '1'], ['/api/zalo/send', 'X', '2'], ['/api/zalo/send', 'X', '3'],
+      ['/api/zalo/send', 'X', '1'], ['/api/zalo/send', 'X', '1'], ['/api/zalo/send', 'X', '2'], ['/api/zalo/send', 'X', '3'],
       ['/api/browser/close', 'X', undefined], ['/api/zalo/send', 'Y', '1'], ['/api/browser/close', 'Y', undefined],
     ]);
   });
@@ -171,7 +171,7 @@ test('missing conversation never tries accounts outside resolver candidates', as
   const h = harness(r => r.path.endsWith('/send') ? 'KHONG_THAY_HOI_THOAI: no chat' : null);
   const result = await h.notify.notifyOrders([{ id: 1, phone: '1', orderCode: 'BS1' }]);
   assert.equal(result.failed, 1);
-  assert.deepEqual(h.requests.filter(r => r.path.endsWith('/send')).map(r => r.profile), ['X', 'Y']);
+  assert.deepEqual(h.requests.filter(r => r.path.endsWith('/send')).map(r => r.profile), ['X', 'X', 'Y', 'Y']);
   assert.equal(h.reports.length, 1);
 });
 
@@ -364,7 +364,7 @@ for (const kind of ['hang', 'ship']) {
     await context.executeNotifyPass({ kind, trigger: 'manual', statusFilter: 'not_sent', summary,
       classify: async () => ({ decision: 'send', acct: { profile: 'X' } }), keyOf: o => o.id });
     assert.equal(summary.sent, 2); assert.equal(summary.results.length, 2); assert.equal(records.length, 2);
-    assert.deepEqual(h.requests.filter(r => r.path.endsWith('/send')).map(r => r.profile), ['X','X','Y']);
+    assert.deepEqual(h.requests.filter(r => r.path.endsWith('/send')).map(r => r.profile), ['X','X','X','Y']);
   });
 }
 
@@ -384,7 +384,7 @@ for (const method of ['runShippingAuto', 'runSafetyNet']) {
     vm.createContext(context); vm.runInContext(source.slice(start, end), context);
     const result = method === 'runSafetyNet' ? await context[method]('2026-09-18') : await context[method]();
     assert.equal(result.error, undefined); assert.equal(result.sent, 2); assert.equal(result.results.length, 2);
-    assert.deepEqual(h.requests.filter(r => r.path.endsWith('/send')).map(r => r.profile), ['X','X','Y']);
+    assert.deepEqual(h.requests.filter(r => r.path.endsWith('/send')).map(r => r.profile), ['X','X','X','Y']);
   });
 }
 
@@ -398,7 +398,10 @@ for (const kind of ['hang', 'ship', 'shipping-management']) {
       const order = { id: 1, phone: '1', orderCode: 'BS1' };
       const result = kind === 'shipping-management' ? await h.shipping.sendShippingBulk([order]) : await h.notify.notifyOrders([order], { kind });
       assert.equal(result.sent, 1);
-      assert.deepEqual(h.requests.filter(r => r.path.endsWith('/send')).map(r => r.notifyTarget), override ? [override, override] : ['group', 'personal']);
+      assert.deepEqual(h.requests.filter(r => r.path.endsWith('/send')).map(r => r.notifyTarget),
+        override === 'personal' ? ['personal', 'group', 'personal']
+          : override === 'group' ? ['group', 'personal', 'group']
+            : ['group', 'personal', 'personal']);
     });
   }
   for (const error of ['FB: no composer', 'CHUA_DANG_NHAP: Session Facebook', 'ACCOUNT_UNAVAILABLE: browser', 'NEEDS_CHECK: FB: unknown result']) {
@@ -463,7 +466,8 @@ test('shipping fallback re-reads purchaser target and preserves shipping message
   const result = await h.shipping.sendShippingBulk([{ id: 1, phone: 'recipient', items: [{ orderCode: 'BS1' }] }]);
   assert.equal(result.sent, 1);
   const sends = h.requests.filter(r => r.path.endsWith('/send'));
-  assert.deepEqual(sends.map(r => [r.keyword, r.notifyTarget]), [['recipient','group'], ['recipient','group'], ['purchaser','personal']]);
+  assert.deepEqual(sends.map(r => [r.keyword, r.notifyTarget]),
+    [['recipient','group'], ['recipient','personal'], ['recipient','group'], ['recipient','personal'], ['purchaser','personal']]);
   assert.ok(sends.every(r => r.message === 'shipping 1'));
 });
 
@@ -478,7 +482,7 @@ test('shipping purchaser Facebook fallback retains channel and account on retrya
   });
   const result = await h.shipping.sendShippingBulk([{ id: 1, phone: 'recipient', items: [{ orderCode: 'BS1' }] }]);
   assert.equal(result.failed, 1);
-  assert.deepEqual(h.requests.filter(r => r.path.endsWith('/send')).map(r => r.path), ['/api/zalo/send','/api/facebook/send']);
+  assert.deepEqual(h.requests.filter(r => r.path.endsWith('/send')).map(r => r.path), ['/api/zalo/send','/api/zalo/send','/api/facebook/send']);
   assert.equal(h.reports[0].channel, 'facebook');
   assert.equal(h.reports[0].status, 'needs_check');
   assert.equal(h.reports[0].zaloAccount, 'FB Buyer');

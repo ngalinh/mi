@@ -348,10 +348,15 @@ async function notifyOne(order, opts = {}) {
           result = { ok: false, error: err.message };
         }
         if (result.deferred || result.stopped) return result;
-        // SAI_LOAI_HOI_THOAI: account NÀY có hội thoại thật của khách, chỉ sai kiểu (cá nhân/nhóm) so
-        // với đang thử -> thử lại NGAY trên CHÍNH account này với kiểu còn lại trước khi bỏ qua sang
-        // account dự phòng khác (xem local-runner/salework.js: searchAndClickConversation).
-        if (!result.ok && /^SAI_LOAI_HOI_THOAI/.test(String(result.error || ''))) {
+        // Thử lại NGAY trên CHÍNH account này với kiểu còn lại (cá nhân/nhóm) trước khi bỏ qua sang
+        // account dự phòng khác — áp dụng cho CẢ 2 lỗi:
+        //  - SAI_LOAI_HOI_THOAI: account NÀY có hội thoại thật của khách, chỉ sai kiểu đang thử.
+        //  - KHONG_THAY_HOI_THOAI: tab Nhóm/Cá nhân bị lọc SAI NGAY TỪ ĐẦU (xem local-runner/salework.js:
+        //    searchAndClickConversation — bấm tab trước khi tìm) nên khách chỉ có 1 loại hội thoại,
+        //    thuộc loại ngược lại, ra 0 kết quả thay vì báo sai-loại. Không thử lại ở đây thì bot
+        //    nhảy thẳng sang account khác dù account hiện tại thực ra có hội thoại — đây mới là
+        //    trường hợp PHỔ BIẾN, không phải trường hợp hiếm (ambiguous) mà SAI_LOAI_HOI_THOAI bắt được.
+        if (!result.ok && /^(?:SAI_LOAI_HOI_THOAI|KHONG_THAY_HOI_THOAI)/.test(String(result.error || ''))) {
           const altTarget = target === 'personal' ? 'group' : 'personal';
           console.log(`[notify] account "${cand.account || cand.profile}" sai kiểu báo (${target}) -> thử lại kiểu "${altTarget}".`);
           try {
