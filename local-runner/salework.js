@@ -987,8 +987,12 @@ async function sendQrPayment(page, { account, amount }) {
     const fieldControl = (labelText) => dialog.locator(`:text-is("${labelText}")`)
       .locator('xpath=following::*[self::input or self::select or contains(@class,"v-select") or contains(@class,"v-field")][1]')
       .first();
-    const readControlText = async (control) =>
-      (await control.inputValue().catch(() => '') || await control.innerText().catch(() => '') || '').trim();
+    const readControlText = async (control) => {
+      if (await control.evaluate(el => el.tagName === 'SELECT').catch(() => false)) {
+        return (await control.locator('option:checked').innerText()).trim();
+      }
+      return (await control.inputValue().catch(() => '') || await control.innerText().catch(() => '') || '').trim();
+    };
 
     // --- Đọc "Nhóm khách" hiện tại (chat tool tự gán theo khách, bot chỉ ĐỌC không tự chọn) ---
     const nhomKhachControl = fieldControl('Nhóm khách');
@@ -1002,17 +1006,40 @@ async function sendQrPayment(page, { account, amount }) {
 
     // --- Chọn đúng "Tài khoản nhận" rồi ĐỌC LẠI để xác nhận (không tin mù kết quả click) ---
     const taiKhoanControl = fieldControl('Tài khoản nhận');
+    const normalizeBank = text => text.replace(/\s+/g, ' ').trim();
+    const matchesBank = text => normalizeBank(text) === normalizeBank(bankAccount);
     const currentBank = await readControlText(taiKhoanControl);
-    if (currentBank !== bankAccount) {
-      await taiKhoanControl.click({ timeout: 5000 });
-      const option = page.locator('.v-list-item, [role="option"]').filter({ hasText: bankAccount }).first();
-      await waitUntil(page, `tuỳ chọn tài khoản nhận "${bankAccount}"`, async () => await option.isVisible().catch(() => false));
-      await option.click({ timeout: 5000 });
-      const confirmedBank = await readControlText(taiKhoanControl);
-      if (confirmedBank !== bankAccount) {
-        await shot(page, 'qr-03-sai-tai-khoan-nhan');
-        return { sent: false, reason: 'QR_SAI_TAI_KHOAN_NGAN_HANG', amount, nhomKhach, bankAccount };
+    if (!matchesBank(currentBank)) {
+      const nativeSelect = await taiKhoanControl.evaluate(el => el.tagName === 'SELECT');
+      if (nativeSelect) {
+        // Native options are not visible DOM menu items; select by their displayed
+        // label, never by the bank's internal ID or a partial account number.
+        let selectedValue;
+        await waitUntil(page, `tuỳ chọn tài khoản nhận "${bankAccount}"`, async () => {
+          const options = await taiKhoanControl.locator('option').evaluateAll(els =>
+            els.map(el => ({ label: el.textContent, value: el.value, disabled: el.disabled })));
+          const matches = options.filter(o => matchesBank(o.label) && !o.disabled);
+          if (matches.length !== 1) return false;
+          selectedValue = matches[0].value;
+          return true;
+        });
+        await taiKhoanControl.selectOption({ value: selectedValue });
+      } else {
+        await taiKhoanControl.click({ timeout: 5000 });
+        // Ignore hidden menus left in the DOM, and require the full bank label.
+        const options = page.locator('.v-list-item:visible, [role="option"]:visible');
+        let option;
+        await waitUntil(page, `tuỳ chọn tài khoản nhận "${bankAccount}"`, async () => {
+          const labels = await options.allTextContents();
+          const indices = labels.flatMap((label, i) => matchesBank(label) ? [i] : []);
+          if (indices.length !== 1) return false;
+          option = options.nth(indices[0]);
+          return true;
+        });
+        await option.click({ timeout: 5000 });
       }
+      await waitUntil(page, 'tài khoản nhận đã chọn đúng', async () =>
+        matchesBank(await readControlText(taiKhoanControl)));
     }
     await shot(page, 'qr-04-da-chon-tai-khoan');
 
