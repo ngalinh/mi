@@ -784,12 +784,12 @@ app.post('/api/qr-payment/preview', (req, res) => {
 
 // Phần 2: gửi THẬT tin báo hàng + ép chạy bước QR (forceQr), bỏ qua notifyOne/report/Basso update
 // để không ảnh hưởng luồng báo hàng thật. local-runner tự chặn SĐT ngoài TEST_PHONES khi forceQr.
-// body: { phone, name?, message, account?, profile? }
+// body: { phone, name?, message, account?, profile?, notifyTarget? } ('group'|'personal', mặc định 'group')
 app.post('/api/qr-payment/test-send', async (req, res) => {
   try {
-    const { phone, name, message, account, profile } = req.body || {};
+    const { phone, name, message, account, profile, notifyTarget } = req.body || {};
     if (!phone || !message) return res.status(400).json({ ok: false, error: 'Thiếu phone hoặc message' });
-    const result = await sendBaoHangDirect({ profile, account, keyword: phone, name, message, forceQr: true, strictMatch: false });
+    const result = await sendBaoHangDirect({ profile, account, keyword: phone, name, message, forceQr: true, strictMatch: false, notifyTarget });
     res.json({ ok: true, ...result });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });

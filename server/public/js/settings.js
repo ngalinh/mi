@@ -1352,15 +1352,16 @@
 
   // ---------------- Test QR chuyển khoản (trang test riêng, không đụng luồng thật) ----------------
   let qrAccountsLoaded = false;
+  let qrAccounts = []; // giữ nguyên object account (cần notifyTarget — Nhóm/Cá nhân) để gửi đúng kiểu hội thoại
   async function loadQrTest() {
     if (qrAccountsLoaded) return;
     qrAccountsLoaded = true;
     try {
       const r = await App.api('/api/accounts');
-      const accounts = (r.accounts || r.zalo || []).filter((a) => a.platform !== 'facebook');
+      qrAccounts = (r.accounts || r.zalo || []).filter((a) => a.platform !== 'facebook');
       const sel = $('qrTestAccount');
       sel.innerHTML = '<option value="">— Account mặc định —</option>'
-        + accounts.map((a) => `<option value="${App.esc(a.saleworkName)}">${App.esc(a.name)} (${App.esc(a.saleworkName)})</option>`).join('');
+        + qrAccounts.map((a) => `<option value="${App.esc(a.saleworkName)}">${App.esc(a.name)} (${App.esc(a.saleworkName)})</option>`).join('');
     } catch (e) {
       qrAccountsLoaded = false; // offline -> cho thử lại khi quay lại tab
     }
@@ -1391,12 +1392,16 @@
     const message = $('qrTestMessage').value;
     const out = $('qrTestResult');
     if (!phone || !message.trim()) { out.textContent = 'Cần SĐT test + nội dung báo hàng.'; return; }
-    out.textContent = '⏳ Đang gửi thật (mở Zalo Basso trên máy runner)… có thể mất chút thời gian.';
+    // Mỗi account đã cấu hình sẵn kiểu hội thoại (Nhóm/Cá nhân, tab Tài khoản) — PHẢI lấy đúng
+    // giá trị này để tìm đúng tab khi search, không thì luôn mặc định 'group' dù khách là Cá nhân.
+    const selectedAccount = qrAccounts.find((a) => a.saleworkName === account);
+    const notifyTarget = selectedAccount && selectedAccount.notifyTarget === 'personal' ? 'personal' : 'group';
+    out.textContent = `⏳ Đang gửi thật (mở Zalo Basso trên máy runner, tìm hội thoại kiểu "${notifyTarget === 'personal' ? 'Cá nhân' : 'Nhóm'}")… có thể mất chút thời gian.`;
     $('qrTestSendBtn').disabled = true;
     try {
       const r = await App.api('/api/qr-payment/test-send', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, name, message, account: account || undefined }),
+        body: JSON.stringify({ phone, name, message, account: account || undefined, notifyTarget }),
         timeoutMs: 120000,
       });
       const qr = r.qrPayment;
