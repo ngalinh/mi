@@ -991,8 +991,16 @@ async function sendQrPayment(page, { account, amount }) {
     const readControlText = readQrControl;
 
     // --- Đọc "Nhóm khách" hiện tại (chat tool tự gán theo khách, bot chỉ ĐỌC không tự chọn) ---
+    // Modal vừa mở: giá trị có thể còn rỗng/cũ trước khi Vue gán xong theo khách (giống lỗi đã
+    // gặp ở "Tài khoản nhận"/"Số tiền") -> chờ đọc ổn định (2 lần liên tiếp khớp nhau) trước khi dùng.
     const nhomKhachControl = fieldControl('Nhóm khách');
-    const nhomKhach = await readControlText(nhomKhachControl);
+    let nhomKhach = '';
+    await waitUntil(page, 'giá trị "Nhóm khách" ổn định', async () => {
+      const current = await readControlText(nhomKhachControl);
+      const stable = Boolean(current) && current === nhomKhach;
+      nhomKhach = current;
+      return stable;
+    }).catch(() => {});
     const bankAccount = bankMapStore.asMap()?.[account]?.[nhomKhach];
     if (!bankAccount) {
       await shot(page, 'qr-02-khong-co-mapping');
