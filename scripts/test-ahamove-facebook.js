@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 
-function harness({ owner = { phone: 'owner', customerName: 'Buyer' }, links = { owner: 'https://facebook.com/buyer' }, lookupError, skipZalo = false, skipFb = false, seen = false } = {}) {
+function harness({ owner = { phone: 'owner', customerName: 'Buyer' }, links = { owner: 'https://facebook.com/buyer' }, lookupError, skipZalo = false, skipFb = false, seen = false, zaloResult, fallbackAccounts = [] } = {}) {
   const calls = { resolve: [], zalo: [], fb: [], lookup: [], marked: [], sync: [], reports: [], logs: [] };
   const queue = {
     once: (_, fn) => fn(),
@@ -26,7 +26,7 @@ function harness({ owner = { phone: 'owner', customerName: 'Buyer' }, links = { 
     './accountFallback': require('../server/accountFallback'),
     './accountQueue': queue,
     './playwrightProxy': {
-      sendBaoHang: async p => { calls.zalo.push(p); return { ok: true }; },
+      sendBaoHang: async p => { calls.zalo.push(p); return zaloResult ? zaloResult(p) : { ok: true }; },
       sendBaoHangFb: async p => { calls.fb.push(p); return { ok: true }; },
     },
     './accountResolver': {
@@ -34,7 +34,7 @@ function harness({ owner = { phone: 'owner', customerName: 'Buyer' }, links = { 
         calls.resolve.push({ order, opts });
         const fb = opts.channel === 'facebook' || opts.account === 'FB';
         return { channel: fb ? 'facebook' : 'zalo', profile: fb ? 'fb' : 'zalo',
-          source: opts.account ? 'explicit' : 'store', skip: fb ? skipFb : skipZalo,
+          fallbackAccounts, source: opts.account ? 'explicit' : 'store', skip: fb ? skipFb : skipZalo,
           skipReason: fb ? 'fb_no_account' : 'brand' };
       },
       isRetryableAccountError: e => /^KHONG_THAY_HOI_THOAI/.test(e || ''),
@@ -153,5 +153,34 @@ test('automatic AhaMove does not reuse swallowed lookup error to send Facebook',
   const h = harness({ lookupError: 'API unavailable', links: { recipient: 'https://facebook.com/recipient' } });
   assert.equal((await h.send(h.order)).ok, false);
   assert.equal(h.calls.fb.length, 0);
+  assert.equal(h.calls.reports.at(-1).status, 'failed');
+});
+
+for (const lastError of ['CHUA_DANG_NHAP: expired', 'ACCOUNT_UNAVAILABLE: offline']) {
+  test('shipping looks up owner after missing conversation then ' + lastError, async () => {
+    const h = harness({ links: {}, fallbackAccounts: [{ profile: 'backup' }],
+      zaloResult: p => p.keyword === 'owner' ? { ok: true }
+        : { ok: false, error: p.profile === 'backup' ? lastError : 'KHONG_THAY_HOI_THOAI: missing' } });
+    Object.assign(h.order, { shippingId: 7, trackingCode: '159041814973', recipient: 'Lâm', phone: '0989096174' });
+    assert.equal((await h.send(h.order)).ok, true);
+    assert.equal(h.calls.lookup.length, 1);
+    assert.equal(h.calls.zalo.at(-1).keyword, 'owner');
+    assert.equal(h.calls.sync[0].phone, 'owner');
+  });
+}
+for (const lastError of ['NEEDS_CHECK: send timeout', 'NETWORK: disconnected']) {
+  test('shipping does not change recipient after unsafe final error ' + lastError, async () => {
+    const h = harness({ links: {}, fallbackAccounts: [{ profile: 'backup' }],
+      zaloResult: p => ({ ok: false, error: p.profile === 'backup' ? lastError : 'KHONG_THAY_HOI_THOAI: missing' }) });
+    h.order.shippingId = 7;
+    assert.equal((await h.send(h.order)).ok, false);
+    assert.equal(h.calls.lookup.length, 0);
+  });
+}
+test('shipping reports owner lookup failure instead of swallowing it', async () => {
+  const h = harness({ links: {}, lookupError: 'API unavailable',
+    zaloResult: () => ({ ok: false, error: 'KHONG_THAY_HOI_THOAI: missing' }) });
+  h.order.shippingId = 7;
+  assert.match((await h.send(h.order)).error, /Tra khách từ mã đơn thất bại: API unavailable/);
   assert.equal(h.calls.reports.at(-1).status, 'failed');
 });

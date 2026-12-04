@@ -73,6 +73,7 @@ async function staffUserIdByName(name) {
  */
 async function trySendZalo(resolved, keyword, matchName, message, traceId) {
   let result;
+  let missingConversation = false;
   const candidates = [resolved, ...(Array.isArray(resolved.fallbackAccounts) ? resolved.fallbackAccounts : [])];
   for (let i = 0; i < candidates.length; i += 1) {
     const cand = candidates[i];
@@ -92,6 +93,7 @@ async function trySendZalo(resolved, keyword, matchName, message, traceId) {
       result = { ok: false, error: err.message };
     }
     if (result.deferred || result.stopped) return result;
+    missingConversation ||= isRetryableAccountError(result.error);
     // Thử lại NGAY trên CHÍNH account này với kiểu còn lại (cá nhân/nhóm) trước khi bỏ qua sang
     // account dự phòng khác — áp dụng cho CẢ 2 lỗi:
     //  - SAI_LOAI_HOI_THOAI: account NÀY có hội thoại thật của khách, chỉ sai kiểu đang thử.
@@ -119,6 +121,7 @@ async function trySendZalo(resolved, keyword, matchName, message, traceId) {
       }
       if (result.deferred || result.stopped) return result;
     }
+    missingConversation ||= isRetryableAccountError(result.error);
     if (result.ok || i === candidates.length - 1 || !canTryNextAccount(result.error)) {
       if (cand !== resolved && result.ok) {
         console.log(`[shipping-notify] account "${resolved.account || resolved.profile}" gửi thành công qua account dự phòng "${cand.account || cand.profile}"`);
@@ -129,7 +132,7 @@ async function trySendZalo(resolved, keyword, matchName, message, traceId) {
     }
     console.log(`[shipping-notify] account "${cand.account || cand.profile}" chưa gửi được -> thử account dự phòng "${candidates[i + 1].account || candidates[i + 1].profile}"`);
   }
-  return result;
+  return { ...result, shouldLookupCustomer: !result.ok && missingConversation && canTryNextAccount(result.error) };
 }
 
 /**
@@ -337,15 +340,24 @@ async function sendShippingOne(order, opts = {}) {
 
   if (result.deferred || result.stopped) return result;
 
-  // FALLBACK SĐT NGƯỜI NHẬN -> SĐT KHÁCH HÀNG THẬT: chỉ khi lần gửi trên thất bại đúng vì "không
-  // có hội thoại Zalo" (KHONG_THAY_HOI_THOAI) — các lỗi khác (chưa đăng nhập, mạng...) thử số khác
-  // cũng không giải quyết được. SĐT người nhận trên vận đơn có thể khác SĐT khách đặt đơn (người
+  // Tra chủ đơn nếu một tài khoản không thấy hội thoại và lỗi cuối vẫn cho phép thử tiếp.
+  // Lỗi đăng nhập ở tài khoản sau không được che mất kết quả tìm kiếm trước đó.
+  // Lỗi không rõ kết quả gửi/mạng vẫn dừng, không tự chuyển người nhận. SĐT người nhận trên vận đơn có thể khác SĐT khách đặt đơn (người
   // nhận hộ) -> tra ngược mã đơn sang "Hàng về VN" rồi thử gửi lại 1 lần (docs/shipping-notify-plan.md).
   // Không chạy nếu tài khoản/kênh đã được CHỌN TAY tường minh (resolved.source==='explicit' hoặc
   // opts.channel==='zalo') — tôn trọng lựa chọn của người gửi, không tự ý đổi kênh.
   const allowChannelSwitch = resolved.source !== 'explicit' && opts.channel !== 'zalo';
-  if (!result.ok && resolved.channel !== 'facebook' && !fallback && isRetryableAccountError(result.error)) {
-    const fb = await once('fallback-customer', () => findFallbackCustomer(order).catch(() => null));
+  if (!result.ok && resolved.channel !== 'facebook' && !fallback && result.shouldLookupCustomer) {
+    trace('shipping.owner-lookup-start', { phone: order.phone, error: result.error });
+    const fb = await once('fallback-customer', () => findFallbackCustomer(order).catch(err => {
+      trace('shipping.owner-lookup-failed', { error: err.message });
+      return { lookupError: err.message };
+    }));
+    if (fb?.lookupError) result = { ...result, error: `${result.error}; Tra khách từ mã đơn thất bại: ${fb.lookupError}` };
+    trace('shipping.owner-lookup-result', {
+      phone: fb?.phone || null,
+      outcome: fb?.lookupError ? 'failed' : !fb?.phone ? 'not-found' : fb.phone === order.phone ? 'same-phone' : 'found',
+    });
     if (fb && fb.phone && fb.phone !== order.phone) {
       const fbLink = allowChannelSwitch ? getFbLink(fb.phone) : '';
       if (fbLink) {
