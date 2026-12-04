@@ -790,7 +790,10 @@ app.post('/api/qr-payment/test-send', async (req, res) => {
     const { phone, name, message, account, profile, notifyTarget } = req.body || {};
     if (!phone || !message) return res.status(400).json({ ok: false, error: 'Thiếu phone hoặc message' });
     const result = await sendBaoHangDirect({ profile, account, keyword: phone, name, message, forceQr: true, strictMatch: false, notifyTarget });
-    res.json({ ok: true, ...result });
+    // result.result = payload gốc TỪ RUNNER ({ok, confirmation, qrPayment}) — qrPayment nằm LỒNG
+    // trong đó (xem server/playwrightProxy.js: sendViaRunner trả {ok, jobId, result: job.result}),
+    // không nằm ở result.qrPayment. Đưa lên top-level để trang Test QR đọc được.
+    res.json({ ok: true, ...result, qrPayment: result.result?.qrPayment });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
