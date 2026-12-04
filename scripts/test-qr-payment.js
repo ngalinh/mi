@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { extractRemainingAmount, shouldSendQr } = require('../shared/qrPayment');
+const { extractRemainingAmount, shouldSendQr, normPhone, isTestPhone } = require('../shared/qrPayment');
 
 const CON_LAI_DUOI_NGUONG = [
   'Dạ hà văn hải ơi, đơn hàng của mình đã về VN.',
@@ -67,4 +67,20 @@ test('shouldSendQr: maxAmount tuỳ chỉnh qua opts', () => {
   const r = shouldSendQr('Còn lại: 2,000,000', { maxAmount: 1000000 });
   assert.equal(r.send, false);
   assert.equal(r.reason, 'VUOT_NGUONG');
+});
+
+test('normPhone: bỏ 84/0 ở đầu, bỏ ký tự không phải số', () => {
+  assert.equal(normPhone('0764523837'), '764523837');
+  assert.equal(normPhone('+84764523837'), '764523837');
+  assert.equal(normPhone('84764523837'), '764523837');
+  assert.equal(normPhone('0764.523.837'), '764523837');
+});
+
+test('isTestPhone: khớp số trong danh sách TEST_PHONES bất kể định dạng', () => {
+  const testPhones = ['0764523837', '0912345678'];
+  assert.equal(isTestPhone('0764523837', testPhones), true);
+  assert.equal(isTestPhone('+84764523837', testPhones), true);
+  assert.equal(isTestPhone('0999999999', testPhones), false);
+  assert.equal(isTestPhone('', testPhones), false);
+  assert.equal(isTestPhone('0764523837', []), false);
 });

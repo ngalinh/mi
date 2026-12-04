@@ -7,7 +7,7 @@ const path = require('path');
 const config = require('./config');
 const { prepareWithRetry } = require('./sendRecovery');
 const { waitUntil, waitControl, notBusy } = require('./bassoReady');
-const { shouldSendQr } = require('../shared/qrPayment');
+const { shouldSendQr, normPhone } = require('../shared/qrPayment');
 const SEARCH_SELECTOR = 'input[placeholder*="Tìm kiếm"], input[placeholder*="tìm kiếm"], input[placeholder*="Search"], input[type="search"]';
 const COMPOSER_SELECTOR = 'textarea.msg-textarea, textarea[placeholder*="Nhập tin nhắn"], textarea:visible';
 
@@ -49,7 +49,6 @@ const norm = (s) => (s == null ? '' : String(s).normalize('NFC').trim());
 const ACC_NORM = (s) => (s || '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
 
 // Chuẩn hóa SĐT để so khớp whitelist (bỏ ký tự không phải số, bỏ 84/0 đầu)
-const normPhone = (p) => String(p || '').replace(/\D/g, '').replace(/^84/, '').replace(/^0/, '');
 function phoneAllowed(phone) {
   const { testMode, testPhones } = testModeStore.get();
   if (!testMode) return true;
@@ -1042,9 +1041,11 @@ async function sendQrPayment(page, { account, amount }) {
  * @param {'group'|'personal'} [p.notifyTarget] - kiểu báo của NV: chỉ khác tab lọc bấm trước
  *        ('group' -> tab Nhóm, 'personal' -> tab Cá nhân); cả 2 đều CHỈ chọn trong mục "Trò chuyện",
  *        không khớp -> dừng. Mặc định 'group'.
+ * @param {boolean} [p.forceQr] - ép chạy bước tự tạo mã QR dù QR_PAYMENT_ENABLED đang tắt
+ *        (chỉ dùng cho nút "Gửi thử" trên dashboard; /api/zalo/send chặn SĐT ngoài TEST_PHONES).
  * @returns {Promise<{ok:boolean}>}
  */
-async function sendBaoHang({ profile = 'default', account, keyword, name, message, strictMatch = false, imagePaths = [], notifyTarget = 'group', keepContext = false, closeAfterSend = config.closeAfterSend }) {
+async function sendBaoHang({ profile = 'default', account, keyword, name, message, strictMatch = false, imagePaths = [], notifyTarget = 'group', keepContext = false, closeAfterSend = config.closeAfterSend, forceQr = false }) {
   if (!keyword && !name) throw new Error('Thiếu keyword (SĐT) hoặc name (tên khách).');
   if (!message && !(imagePaths && imagePaths.length)) throw new Error('Thiếu nội dung tin nhắn.');
 
@@ -1108,7 +1109,7 @@ async function sendBaoHang({ profile = 'default', account, keyword, name, messag
       // Tự tạo mã QR chuyển khoản — CHỈ khi đã bật qua QR_PAYMENT_ENABLED (mặc định tắt, xem
       // README) và nội dung có số tiền cần thanh toán dưới ngưỡng. Lỗi ở bước này KHÔNG được
       // làm fail tin báo hàng đã gửi thành công (xem ghi chú trong sendQrPayment).
-      if (config.qrPayment.enabled && message) {
+      if ((config.qrPayment.enabled || forceQr) && message) {
         const qr = shouldSendQr(message, { maxAmount: config.qrPayment.maxAmount });
         if (qr.send) {
           qrPayment = await sendQrPayment(page, { account: resolvedAccount, amount: qr.amount });

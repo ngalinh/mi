@@ -9,6 +9,7 @@ const express = require('express');
 const config = require('./config');
 const { createJob, getJob } = require('./jobQueue');
 const { sendBaoHang } = require('./salework');
+const { isTestPhone } = require('../shared/qrPayment');
 const { sendBaoHangFb } = require('./facebook');
 const { profileExists, profilePath, openForLogin, closeAll, closeContext, withProfileLock } = require('./browser');
 const accountsStore = require('./accountsStore');
@@ -108,11 +109,20 @@ app.post('/api/browser/close', (req, res) => {
 app.post('/api/zalo/send', (req, res) => {
   // notifyTarget ('group'|'personal') + keepContext PHẢI đọc ra + chuyển tiếp — thiếu là
   // salework.sendBaoHang nhận undefined -> mặc định 'group' -> luôn bấm tab Nhóm dù NV để Cá nhân.
-  const { profile, account, keyword, name, message, strictMatch, imagePaths, notifyTarget, keepContext, closeAfterSend, browserLane, traceId } = req.body || {};
+  const { profile, account, keyword, name, message, strictMatch, imagePaths, notifyTarget, keepContext, closeAfterSend, browserLane, traceId, forceQr } = req.body || {};
   if ((!keyword && !name) || (!message && !(Array.isArray(imagePaths) && imagePaths.length))) {
     return res.status(400).json({ ok: false, error: 'Thiếu (keyword/name) hoặc (message/imagePaths)' });
   }
-  const jobId = createJob({ profile, account, keyword, name, message, strictMatch, imagePaths, notifyTarget, keepContext, closeAfterSend, browserLane, traceId }, sendBaoHang);
+  // forceQr (nút "Gửi thử" trên dashboard) CHỈ được chạy với SĐT nằm trong TEST_PHONES — bất kể
+  // TEST_MODE đang bật hay tắt. Chặn ở đây (tầng gần hành động thật nhất) để không bao giờ tự
+  // tạo/gửi mã QR nhầm cho khách thật khi đang thử tính năng.
+  if (forceQr) {
+    const { testPhones } = testModeStore.get();
+    if (!isTestPhone(keyword, testPhones)) {
+      return res.status(400).json({ ok: false, error: 'forceQr chỉ cho phép SĐT nằm trong TEST_PHONES (an toàn, chặn gửi QR thử cho khách thật).' });
+    }
+  }
+  const jobId = createJob({ profile, account, keyword, name, message, strictMatch, imagePaths, notifyTarget, keepContext, closeAfterSend, browserLane, traceId, forceQr }, sendBaoHang);
   res.json({ ok: true, jobId });
 });
 

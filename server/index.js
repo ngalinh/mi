@@ -23,7 +23,8 @@ const { listReportPage, reportFacets, stats, getReportById, getAutoRecord, getAu
   listZaloContacts, zaloContactsCount, upsertZaloContact, importZaloContacts, deleteZaloContact, getZaloMap, normPhone,
   listChannelAccounts, upsertChannelAccount, deleteChannelAccount } = require('./db');
 const { notifyMany, notifyOrders, requestStopBulk, isBulkRunning } = require('./notifyService');
-const { getLocalHealth, effectiveBaseUrl, forwardAccounts, invalidateAccountsCache, getAccountsCached } = require('./playwrightProxy');
+const { getLocalHealth, effectiveBaseUrl, forwardAccounts, invalidateAccountsCache, getAccountsCached, sendBaoHang: sendBaoHangDirect } = require('./playwrightProxy');
+const { shouldSendQr } = require('../shared/qrPayment');
 const localRegistry = require('./localRegistry');
 const autoNotify = require('./autoNotify');
 const cacheWarmer = require('./cacheWarmer');
@@ -767,6 +768,29 @@ app.post('/api/notify', async (req, res) => {
       return res.json({ ok: true, ...result });
     }
     return res.status(400).json({ ok: false, error: 'Cần orders hoặc orderIds (mảng không rỗng)' });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ---- Test QR chuyển khoản (Cài đặt -> Test QR) — KHÔNG đụng luồng báo hàng/report thật ----
+// Phần 1: chỉ tính toán, không gửi gì. body: { message, maxAmount? }
+app.post('/api/qr-payment/preview', (req, res) => {
+  const { message, maxAmount } = req.body || {};
+  if (!message) return res.status(400).json({ ok: false, error: 'Thiếu message' });
+  const r = shouldSendQr(message, maxAmount ? { maxAmount: Number(maxAmount) } : undefined);
+  res.json({ ok: true, ...r });
+});
+
+// Phần 2: gửi THẬT tin báo hàng + ép chạy bước QR (forceQr), bỏ qua notifyOne/report/Basso update
+// để không ảnh hưởng luồng báo hàng thật. local-runner tự chặn SĐT ngoài TEST_PHONES khi forceQr.
+// body: { phone, name?, message, account?, profile? }
+app.post('/api/qr-payment/test-send', async (req, res) => {
+  try {
+    const { phone, name, message, account, profile } = req.body || {};
+    if (!phone || !message) return res.status(400).json({ ok: false, error: 'Thiếu phone hoặc message' });
+    const result = await sendBaoHangDirect({ profile, account, keyword: phone, name, message, forceQr: true, strictMatch: false });
+    res.json({ ok: true, ...result });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }

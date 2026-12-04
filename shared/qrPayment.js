@@ -45,4 +45,16 @@ function shouldSendQr(message, opts = {}) {
   return { send: true, amount, reason: 'OK' };
 }
 
-module.exports = { extractRemainingAmount, shouldSendQr };
+/** Chuẩn hoá SĐT để so khớp: bỏ ký tự không phải số, bỏ "84"/"0" ở đầu. */
+function normPhone(phone) {
+  return String(phone || '').replace(/\D/g, '').replace(/^84/, '').replace(/^0/, '');
+}
+
+/** SĐT có nằm trong danh sách testPhones không (dùng làm khoá an toàn cho forceQr). */
+function isTestPhone(phone, testPhones) {
+  const target = normPhone(phone);
+  if (!target) return false;
+  return (testPhones || []).some((tp) => normPhone(tp) === target);
+}
+
+module.exports = { extractRemainingAmount, shouldSendQr, normPhone, isTestPhone };

@@ -15,6 +15,7 @@
     if (p === 'log') loadLog();
     if (p === 'syslog') loadSystemLog();
     if (p === 'shiptpl') loadShipTemplates();
+    if (p === 'qrtest') loadQrTest();
   });
 
   // ---------------- Nhân viên (lưu thật ở server: SQLite /api/staff) ----------------
@@ -1348,6 +1349,65 @@
   $('sysLimit').addEventListener('change', loadSystemLog);
   $('sysWrap').addEventListener('change', (e) => sysTerm.classList.toggle('wrap', e.target.checked));
   $('sysSearch').addEventListener('input', () => { clearTimeout(sysTimer); sysTimer = setTimeout(loadSystemLog, 350); });
+
+  // ---------------- Test QR chuyển khoản (trang test riêng, không đụng luồng thật) ----------------
+  let qrAccountsLoaded = false;
+  async function loadQrTest() {
+    if (qrAccountsLoaded) return;
+    qrAccountsLoaded = true;
+    try {
+      const r = await App.api('/api/accounts');
+      const accounts = (r.accounts || r.zalo || []).filter((a) => a.platform !== 'facebook');
+      const sel = $('qrTestAccount');
+      sel.innerHTML = '<option value="">— Account mặc định —</option>'
+        + accounts.map((a) => `<option value="${App.esc(a.saleworkName)}">${App.esc(a.name)} (${App.esc(a.saleworkName)})</option>`).join('');
+    } catch (e) {
+      qrAccountsLoaded = false; // offline -> cho thử lại khi quay lại tab
+    }
+  }
+
+  $('qrPreviewBtn').addEventListener('click', async () => {
+    const message = $('qrPreviewMessage').value;
+    const out = $('qrPreviewResult');
+    if (!message.trim()) { out.textContent = 'Dán nội dung báo hàng trước đã.'; return; }
+    out.textContent = 'Đang tính…';
+    try {
+      const r = await App.api('/api/qr-payment/preview', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message }),
+      });
+      const soTien = r.amount == null ? '—' : r.amount.toLocaleString('vi-VN') + 'đ';
+      out.innerHTML = r.send
+        ? `✅ <strong>Sẽ tự gửi QR</strong> — số tiền: ${App.esc(soTien)}`
+        : `⏭️ <strong>Bỏ qua QR</strong> — số tiền: ${App.esc(soTien)}, lý do: ${App.esc(r.reason)}`;
+    } catch (e) {
+      out.textContent = `❌ Lỗi: ${e.message}`;
+    }
+  });
+
+  $('qrTestSendBtn').addEventListener('click', async () => {
+    const phone = $('qrTestPhone').value.trim();
+    const name = $('qrTestName').value.trim();
+    const account = $('qrTestAccount').value;
+    const message = $('qrTestMessage').value;
+    const out = $('qrTestResult');
+    if (!phone || !message.trim()) { out.textContent = 'Cần SĐT test + nội dung báo hàng.'; return; }
+    out.textContent = '⏳ Đang gửi thật (mở Zalo Basso trên máy runner)… có thể mất chút thời gian.';
+    $('qrTestSendBtn').disabled = true;
+    try {
+      const r = await App.api('/api/qr-payment/test-send', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, name, message, account: account || undefined }),
+        timeoutMs: 120000,
+      });
+      const qr = r.qrPayment;
+      out.innerHTML = `✅ Đã gửi tin báo hàng.<br/>`
+        + (qr ? (qr.sent ? `✅ Đã gửi QR — tài khoản: ${App.esc(qr.bankAccount || '')}` : `⏭️ QR bỏ qua — lý do: ${App.esc(qr.reason || '')}`) : '(không có thông tin QR)');
+    } catch (e) {
+      out.textContent = `❌ Lỗi: ${e.message}`;
+    } finally {
+      $('qrTestSendBtn').disabled = false;
+    }
+  });
 
   loadHealth();
   setInterval(loadHealth, 15000);
