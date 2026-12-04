@@ -20,7 +20,7 @@ function custom(rows, selected = '', commitSelection = true) {
     or: () => scope,
     getByText: re => ({ locator: () => {
       const found = rows.filter(r => r.visible !== false && re.test(r.label));
-      return { count: async () => found.length, first: () => ({
+      return { count: async () => found.length, allTextContents: async () => found.map(r => r.label), first: () => ({
         isEnabled: async () => true,
         click: async () => { clicks++; if (commitSelection) selected = found[0].label; },
       }) };
@@ -66,4 +66,23 @@ test('native select chooses internal value using full displayed label', async ()
   };
   await selectQrBank({}, {}, control, BANK, waitUntil);
   assert.equal(selected, 'bank-42');
+});
+
+
+test('custom dropdown accepts different spacing around bank separators', async () => {
+  for (const label of ['MB-NL-311199011', 'MB -NL– 311199011', 'MB\u00a0-\u00a0NL - 311199011']) {
+    const h = custom([{ label }]);
+    await selectQrBank(h.page, h.dialog, h.control, BANK, waitUntil);
+    assert.equal(h.clicks(), 1);
+  }
+});
+
+test('timeout reports visible account labels and matching count, excluding hidden rows', async () => {
+  const h = custom([{ label: 'MB - OTHER - 123456789' }, { label: BANK, visible: false }]);
+  await assert.rejects(selectQrBank(h.page, h.dialog, h.control, BANK, waitUntil), err => {
+    assert.match(err.message, /Số mục khớp: 0/);
+    assert.match(err.message, /Tài khoản hiển thị: \["MB - OTHER - 123456789"\]/);
+    return true;
+  });
+  assert.equal(h.clicks(), 0);
 });
