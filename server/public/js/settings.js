@@ -1473,6 +1473,7 @@
     const phone = $('qrTestPhone').value.trim();
     const name = $('qrTestName').value.trim();
     const account = $('qrTestAccount').value;
+    const nhomKhach = $('qrTestNhomKhach').value.trim();
     const message = $('qrTestMessage').value;
     const out = $('qrTestResult');
     if (!phone || !message.trim()) { out.textContent = 'Cần SĐT test + nội dung báo hàng.'; return; }
@@ -1485,7 +1486,7 @@
     try {
       const r = await App.api('/api/qr-payment/test-send', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, name, message, account: account || undefined, notifyTarget }),
+        body: JSON.stringify({ phone, name, message, account: account || undefined, notifyTarget, nhomKhach: nhomKhach || undefined }),
         timeoutMs: 120000,
       });
       const qr = r.qrPayment;

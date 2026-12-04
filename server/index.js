@@ -802,12 +802,13 @@ app.post('/api/qr-payment/preview', (req, res) => {
 
 // Phần 2: gửi THẬT tin báo hàng + ép chạy bước QR (forceQr), bỏ qua notifyOne/report/Basso update
 // để không ảnh hưởng luồng báo hàng thật. local-runner tự chặn SĐT ngoài TEST_PHONES khi forceQr.
-// body: { phone, name?, message, account?, profile?, notifyTarget? } ('group'|'personal', mặc định 'group')
+// body: { phone, name?, message, account?, profile?, notifyTarget?, nhomKhach? } ('group'|'personal', mặc định 'group')
+// nhomKhach: ép "Nhóm khách" để test mapping ngân hàng trước khi có API Basso trả nhóm khách thật.
 app.post('/api/qr-payment/test-send', async (req, res) => {
   try {
-    const { phone, name, message, account, profile, notifyTarget } = req.body || {};
+    const { phone, name, message, account, profile, notifyTarget, nhomKhach } = req.body || {};
     if (!phone || !message) return res.status(400).json({ ok: false, error: 'Thiếu phone hoặc message' });
-    const result = await sendBaoHangDirect({ profile, account, keyword: phone, name, message, forceQr: true, strictMatch: false, notifyTarget });
+    const result = await sendBaoHangDirect({ profile, account, keyword: phone, name, message, forceQr: true, strictMatch: false, notifyTarget, forceNhomKhach: nhomKhach });
     // result.result = payload gốc TỪ RUNNER ({ok, confirmation, qrPayment}) — qrPayment nằm LỒNG
     // trong đó (xem server/playwrightProxy.js: sendViaRunner trả {ok, jobId, result: job.result}),
     // không nằm ở result.qrPayment. Đưa lên top-level để trang Test QR đọc được.

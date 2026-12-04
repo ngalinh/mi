@@ -954,9 +954,11 @@ async function typeAndSend(page, message, imagePaths = [], onImageSent = null, o
  * @param {object} p
  * @param {string} p.account - tên account Zalo đang gửi (để tra bankAccountMap)
  * @param {number} p.amount  - số tiền cần điền vào ô "Số tiền"
+ * @param {string} [p.forceNhomKhach] - ép "Nhóm khách" (bỏ qua đọc DOM) để test mapping trước khi
+ *        có API Basso trả về nhóm khách thật; chỉ dùng cho nút "Gửi thử".
  * @returns {Promise<{sent:boolean, reason:string, amount:number, bankAccount?:string, nhomKhach?:string}>}
  */
-async function sendQrPayment(page, { account, amount }) {
+async function sendQrPayment(page, { account, amount, forceNhomKhach }) {
   const QR_DIALOG_TEXT = 'Tạo mã QR chuyển khoản';
   try {
     // button.ic-cyan xác nhận từ DevTools thật (giống pattern "button.ic-violet" = nút đính ảnh
@@ -990,17 +992,20 @@ async function sendQrPayment(page, { account, amount }) {
       .first();
     const readControlText = readQrControl;
 
-    // --- Đọc "Nhóm khách" hiện tại (chat tool tự gán theo khách, bot chỉ ĐỌC không tự chọn) ---
-    // Modal vừa mở: giá trị có thể còn rỗng/cũ trước khi Vue gán xong theo khách (giống lỗi đã
-    // gặp ở "Tài khoản nhận"/"Số tiền") -> chờ đọc ổn định (2 lần liên tiếp khớp nhau) trước khi dùng.
-    const nhomKhachControl = fieldControl('Nhóm khách');
-    let nhomKhach = '';
-    await waitUntil(page, 'giá trị "Nhóm khách" ổn định', async () => {
-      const current = await readControlText(nhomKhachControl);
-      const stable = Boolean(current) && current === nhomKhach;
-      nhomKhach = current;
-      return stable;
-    }).catch(() => {});
+    // --- "Nhóm khách": dùng forceNhomKhach nếu được ép (test trước khi có API Basso), còn
+    // không thì đọc DOM hiện tại (chat tool tự gán theo khách, bot chỉ ĐỌC không tự chọn). ---
+    // Modal vừa mở: giá trị DOM có thể còn rỗng/cũ trước khi Vue gán xong theo khách (giống lỗi
+    // đã gặp ở "Tài khoản nhận"/"Số tiền") -> chờ đọc ổn định (2 lần liên tiếp khớp nhau).
+    let nhomKhach = forceNhomKhach ? String(forceNhomKhach).trim() : '';
+    if (!nhomKhach) {
+      const nhomKhachControl = fieldControl('Nhóm khách');
+      await waitUntil(page, 'giá trị "Nhóm khách" ổn định', async () => {
+        const current = await readControlText(nhomKhachControl);
+        const stable = Boolean(current) && current === nhomKhach;
+        nhomKhach = current;
+        return stable;
+      }).catch(() => {});
+    }
     const bankAccount = bankMapStore.asMap()?.[account]?.[nhomKhach];
     if (!bankAccount) {
       await shot(page, 'qr-02-khong-co-mapping');
@@ -1052,9 +1057,10 @@ async function sendQrPayment(page, { account, amount }) {
  *        không khớp -> dừng. Mặc định 'group'.
  * @param {boolean} [p.forceQr] - ép chạy bước tự tạo mã QR dù QR_PAYMENT_ENABLED đang tắt
  *        (chỉ dùng cho nút "Gửi thử" trên dashboard; /api/zalo/send chặn SĐT ngoài TEST_PHONES).
+ * @param {string} [p.forceNhomKhach] - ép "Nhóm khách" khi test QR (chỉ có hiệu lực cùng forceQr).
  * @returns {Promise<{ok:boolean}>}
  */
-async function sendBaoHang({ profile = 'default', account, keyword, name, message, strictMatch = false, imagePaths = [], notifyTarget = 'group', keepContext = false, closeAfterSend = config.closeAfterSend, forceQr = false }) {
+async function sendBaoHang({ profile = 'default', account, keyword, name, message, strictMatch = false, imagePaths = [], notifyTarget = 'group', keepContext = false, closeAfterSend = config.closeAfterSend, forceQr = false, forceNhomKhach }) {
   // Bỏ khoảng trắng thừa khi copy SĐT trước khi kiểm tra và điền ô tìm Zalo.
   keyword = keyword == null ? '' : String(keyword).trim();
   if (!keyword && !name) throw new Error('Thiếu keyword (SĐT) hoặc name (tên khách).');
@@ -1123,7 +1129,8 @@ async function sendBaoHang({ profile = 'default', account, keyword, name, messag
       if ((config.qrPayment.enabled || forceQr) && message) {
         const qr = shouldSendQr(message, { maxAmount: config.qrPayment.maxAmount });
         if (qr.send) {
-          qrPayment = await sendQrPayment(page, { account: resolvedAccount, amount: qr.amount });
+          // forceNhomKhach CHỈ áp dụng khi forceQr (nút "Gửi thử") — không ảnh hưởng luồng báo hàng thật.
+          qrPayment = await sendQrPayment(page, { account: resolvedAccount, amount: qr.amount, forceNhomKhach: forceQr ? forceNhomKhach : undefined });
           if (!qrPayment.sent) console.warn(`[zalo] QR chuyển khoản bỏ qua: ${qrPayment.reason}`);
         } else {
           qrPayment = { sent: false, reason: qr.reason, amount: qr.amount };

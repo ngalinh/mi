@@ -113,7 +113,8 @@ app.get('/api/profile/:name', (req, res) => {
 
 /**
  * POST /api/zalo/send
- * body: { profile, account?, keyword, name?, message, strictMatch?, imagePaths?, notifyTarget?, keepContext? }
+ * body: { profile, account?, keyword, name?, message, strictMatch?, imagePaths?, notifyTarget?, keepContext?,
+ *         forceQr?, forceNhomKhach? }
  * => trả { ok, jobId } ngay; poll /api/job/:id để lấy kết quả.
  */
 app.post('/api/browser/close', (req, res) => {
@@ -129,7 +130,7 @@ app.post('/api/browser/close', (req, res) => {
 app.post('/api/zalo/send', (req, res) => {
   // notifyTarget ('group'|'personal') + keepContext PHẢI đọc ra + chuyển tiếp — thiếu là
   // salework.sendBaoHang nhận undefined -> mặc định 'group' -> luôn bấm tab Nhóm dù NV để Cá nhân.
-  const { profile, account, keyword, name, message, strictMatch, imagePaths, notifyTarget, keepContext, closeAfterSend, browserLane, traceId, forceQr } = req.body || {};
+  const { profile, account, keyword, name, message, strictMatch, imagePaths, notifyTarget, keepContext, closeAfterSend, browserLane, traceId, forceQr, forceNhomKhach } = req.body || {};
   if ((!keyword && !name) || (!message && !(Array.isArray(imagePaths) && imagePaths.length))) {
     return res.status(400).json({ ok: false, error: 'Thiếu (keyword/name) hoặc (message/imagePaths)' });
   }
@@ -142,7 +143,7 @@ app.post('/api/zalo/send', (req, res) => {
       return res.status(400).json({ ok: false, error: 'forceQr chỉ cho phép SĐT nằm trong TEST_PHONES (an toàn, chặn gửi QR thử cho khách thật).' });
     }
   }
-  const jobId = createJob({ profile, account, keyword, name, message, strictMatch, imagePaths, notifyTarget, keepContext, closeAfterSend, browserLane, traceId, forceQr }, sendBaoHang);
+  const jobId = createJob({ profile, account, keyword, name, message, strictMatch, imagePaths, notifyTarget, keepContext, closeAfterSend, browserLane, traceId, forceQr, forceNhomKhach }, sendBaoHang);
   res.json({ ok: true, jobId });
 });
 
