@@ -957,7 +957,11 @@ async function typeAndSend(page, message, imagePaths = [], onImageSent = null, o
 async function sendQrPayment(page, { account, amount }) {
   const QR_DIALOG_TEXT = 'Tạo mã QR chuyển khoản';
   try {
+    // button.ic-cyan xác nhận từ DevTools thật (giống pattern "button.ic-violet" = nút đính ảnh
+    // trong attachImages) — nút này không có title/aria-label tĩnh, tooltip chỉ hiện khi hover
+    // (aria-describedby trỏ tới overlay riêng) nên không dò được bằng [title]/[aria-label].
     const trigger = [
+      page.locator('button.ic-cyan'),
       page.getByRole('button', { name: /tạo mã qr/i }),
       page.locator('[title*="Tạo mã QR" i]'),
       page.locator('[aria-label*="Tạo mã QR" i]'),
