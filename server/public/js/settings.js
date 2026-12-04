@@ -1353,7 +1353,91 @@
   // ---------------- Test QR chuyển khoản (trang test riêng, không đụng luồng thật) ----------------
   let qrAccountsLoaded = false;
   let qrAccounts = []; // giữ nguyên object account (cần notifyTarget — Nhóm/Cá nhân) để gửi đúng kiểu hội thoại
+  let qrBankLoaded = false;
+  let qrBankBusy = false;
+  function bankBusy(busy) {
+    qrBankBusy = busy;
+    $('qrBankMapSaveBtn').disabled = busy || !qrBankLoaded;
+    $('qrBankMapAddRow').disabled = busy || !qrBankLoaded;
+    $('qrBankMapRows').querySelectorAll('input, button').forEach(el => { el.disabled = busy; });
+  }
+  function addBankRow(row = {}) {
+    const tr = document.createElement('tr');
+    for (const [key, label] of [['account', 'Tên tài khoản Zalo trong Basso'], ['nhomKhach', 'Nhóm khách'], ['bankAccount', 'Tài khoản nhận']]) {
+      const td = document.createElement('td');
+      const input = document.createElement('input');
+      input.className = 'note-input';
+      input.style.width = '100%';
+      input.dataset.field = key;
+      input.setAttribute('aria-label', label);
+      input.placeholder = label;
+      input.value = row[key] || '';
+      td.appendChild(input);
+      tr.appendChild(td);
+    }
+    const td = document.createElement('td');
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'btn small secondary';
+    remove.textContent = 'Xoá';
+    remove.addEventListener('click', () => tr.remove());
+    td.appendChild(remove);
+    tr.appendChild(td);
+    $('qrBankMapRows').appendChild(tr);
+  }
+  async function loadBankMap() {
+    if (!$('qrBankMapRows') || qrBankLoaded || qrBankBusy) return;
+    bankBusy(true);
+    const out = $('qrBankMapResult');
+    out.textContent = 'Đang tải bảng ngân hàng…';
+    try {
+      const r = await App.api('/api/qr-bank-map');
+      if (!r.ok || !Array.isArray(r.rows)) throw new Error(r.error || 'Dữ liệu bảng không hợp lệ');
+      $('qrBankMapRows').replaceChildren();
+      r.rows.forEach(addBankRow);
+      qrBankLoaded = true;
+      out.textContent = 'Điền đúng tên tài khoản Zalo, nhóm khách và tài khoản nhận như trong Basso rồi bấm Lưu bảng.';
+    } catch (e) {
+      out.textContent = `Không tải được bảng: ${e.message}. Mở lại tab Test QR để thử lại.`;
+    } finally { bankBusy(false); }
+  }
+  if ($('qrBankMapRows')) {
+    bankBusy(false);
+    $('qrBankMapAddRow').addEventListener('click', () => addBankRow());
+    $('qrBankMapSaveBtn').addEventListener('click', async () => {
+      if (!qrBankLoaded || qrBankBusy) return;
+      const out = $('qrBankMapResult');
+      const rows = Array.from($('qrBankMapRows').children, tr => Object.fromEntries(
+        Array.from(tr.querySelectorAll('input'), input => [input.dataset.field, input.value.trim()])
+      ));
+      const seen = new Set();
+      for (const [index, row] of rows.entries()) {
+        if (!row.account || !row.nhomKhach || !row.bankAccount) {
+          out.textContent = `Dòng ${index + 1}: cần điền đủ cả 3 ô hoặc xoá dòng.`;
+          return;
+        }
+        const key = JSON.stringify([row.account, row.nhomKhach]);
+        if (seen.has(key)) {
+          out.textContent = `Dòng ${index + 1}: trùng tài khoản Zalo và nhóm khách. Mỗi cặp chỉ được có một tài khoản nhận.`;
+          return;
+        }
+        seen.add(key);
+      }
+      bankBusy(true);
+      out.textContent = 'Đang lưu…';
+      try {
+        const r = await App.api('/api/qr-bank-map', {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rows }),
+        });
+        if (!r.ok) throw new Error(r.error || 'Không lưu được bảng');
+        out.textContent = '✅ Đã lưu bảng ngân hàng. Có hiệu lực cho lần gửi QR tiếp theo, không cần khởi động lại.';
+      } catch (e) {
+        out.textContent = `❌ Chưa lưu được: ${e.message}. Các ô bạn nhập vẫn được giữ để thử lại.`;
+      } finally { bankBusy(false); }
+    });
+  }
   async function loadQrTest() {
+    await loadBankMap();
     if (qrAccountsLoaded) return;
     qrAccountsLoaded = true;
     try {

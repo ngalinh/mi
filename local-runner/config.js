@@ -62,5 +62,8 @@ module.exports = {
       try { return JSON.parse(process.env.QR_PAYMENT_BANK_MAP || '{}'); }
       catch { return {}; }
     })(),
+    // File override (chỉnh qua UI Cài đặt -> Test QR, PUT /api/qr-bank-map) — ưu tiên hơn
+    // QR_PAYMENT_BANK_MAP ở trên, có hiệu lực NGAY không cần restart. Xem bankMapStore.js.
+    bankMapFile: path.join(__dirname, '..', 'config', 'qr-bank-map.json'),
   },
 };

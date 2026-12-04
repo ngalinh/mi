@@ -335,6 +335,28 @@
             placeholder="Nội dung báo hàng sẽ gửi thật cho SĐT test, vd có dòng &quot;Còn lại: 331,003&quot;"></textarea>
           <button class="btn accent" id="qrTestSendBtn">Gửi thử</button>
           <div class="mode-detail" id="qrTestResult" style="margin-top:10px;"></div>
+
+          <hr style="margin:20px 0; border:none; border-top:1px solid var(--border);" />
+
+          <h3 style="margin:0 0 8px;">3. Bảng tra Tài khoản ngân hàng</h3>
+          <div class="muted" style="font-size:13px; margin:0 0 10px;">
+            Mỗi dòng: 1 tài khoản Zalo + 1 "Nhóm khách" (đúng như hiện trong modal QR) tra ra
+            1 "Tài khoản nhận" (gõ đúng nguyên văn như trong dropdown "Tài khoản nhận" của modal).
+          </div>
+          <table style="width:100%; border-collapse:collapse; margin-bottom:10px;">
+            <thead>
+              <tr>
+                <th style="text-align:left; padding:6px 8px; font-size:13px; color:var(--muted);">Tài khoản Zalo</th>
+                <th style="text-align:left; padding:6px 8px; font-size:13px; color:var(--muted);">Nhóm khách</th>
+                <th style="text-align:left; padding:6px 8px; font-size:13px; color:var(--muted);">Tài khoản nhận</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="qrBankMapRows"></tbody>
+          </table>
+          <button class="btn small secondary" id="qrBankMapAddRow">+ Thêm dòng</button>
+          <button class="btn accent" id="qrBankMapSaveBtn">Lưu bảng</button>
+          <div class="mode-detail" id="qrBankMapResult" style="margin-top:10px;"></div>
         </div>
 
         <div class="card hidden" data-panel-content="log" style="margin-top:14px;">

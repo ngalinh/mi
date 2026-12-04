@@ -271,6 +271,24 @@ app.put('/api/test-mode', async (req, res) => {
   proxyTestMode(req, res, 'PUT', true);
 });
 
+// ---- Bảng tra "tài khoản Zalo + Nhóm khách -> Tài khoản nhận" (QR chuyển khoản) ----
+// Server cloud không giữ cấu hình này; runner là nơi dùng lúc gửi nên cũng là nơi lưu.
+async function proxyQrBankMap(req, res, method, useBody) {
+  try {
+    const { status, data } = await forwardAccounts(method, '/api/qr-bank-map', {
+      body: useBody ? req.body : undefined,
+    });
+    res.status(status).json(data);
+  } catch (e) {
+    res.status(504).json({ ok: false, error: `Không kết nối được local-runner: ${e.message}` });
+  }
+}
+app.get('/api/qr-bank-map', (req, res) => proxyQrBankMap(req, res, 'GET', false));
+app.put('/api/qr-bank-map', async (req, res) => {
+  if (await guardAdmin(req, res)) return;
+  proxyQrBankMap(req, res, 'PUT', true);
+});
+
 // ---- Log hệ thống (exception/crash/lỗi runtime) — KHÁC "Log thao tác & gửi" (/api/reports) ----
 // Gộp 2 nguồn: log của CHÍNH server (ring buffer trong RAM) + log của RUNNER (kéo về qua proxy,
 // vì runner thường chạy máy khác — nơi Chrome/Playwright hay crash). Query: source (server|runner|all),

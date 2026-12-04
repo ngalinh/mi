@@ -25,3 +25,6 @@ config/image-send-checkpoints.json
 # OS
 Thumbs.db
 .DS_Store
+
+# QR bank mapping configured through settings UI
+config/qr-bank-map.json

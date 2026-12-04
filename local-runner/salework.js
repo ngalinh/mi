@@ -8,6 +8,7 @@ const config = require('./config');
 const { prepareWithRetry } = require('./sendRecovery');
 const { waitUntil, waitControl, notBusy } = require('./bassoReady');
 const { shouldSendQr, normPhone } = require('../shared/qrPayment');
+const bankMapStore = require('./bankMapStore');
 const SEARCH_SELECTOR = 'input[placeholder*="Tìm kiếm"], input[placeholder*="tìm kiếm"], input[placeholder*="Search"], input[type="search"]';
 const COMPOSER_SELECTOR = 'textarea.msg-textarea, textarea[placeholder*="Nhập tin nhắn"], textarea:visible';
 
@@ -992,7 +993,7 @@ async function sendQrPayment(page, { account, amount }) {
     // --- Đọc "Nhóm khách" hiện tại (chat tool tự gán theo khách, bot chỉ ĐỌC không tự chọn) ---
     const nhomKhachControl = fieldControl('Nhóm khách');
     const nhomKhach = await readControlText(nhomKhachControl);
-    const bankAccount = config.qrPayment.bankAccountMap?.[account]?.[nhomKhach];
+    const bankAccount = bankMapStore.asMap()?.[account]?.[nhomKhach];
     if (!bankAccount) {
       await shot(page, 'qr-02-khong-co-mapping');
       await dialog.locator('button:has-text("Hủy"), button:has-text("Huỷ"), button[aria-label="close"], .v-dialog :text-is("×")').first().click({ timeout: 3000 }).catch(() => {});

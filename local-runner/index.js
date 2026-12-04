@@ -14,6 +14,7 @@ const { sendBaoHangFb } = require('./facebook');
 const { profileExists, profilePath, openForLogin, closeAll, closeContext, withProfileLock } = require('./browser');
 const accountsStore = require('./accountsStore');
 const testModeStore = require('./testModeStore');
+const bankMapStore = require('./bankMapStore');
 const loginHistory = require('./loginHistory');
 const { checkLoggedIn } = require('./salework');
 const { checkLoggedInFb } = require('./facebook');
@@ -82,6 +83,25 @@ app.put('/api/test-mode', (req, res) => {
   try {
     const next = testModeStore.set({ testMode, testPhones });
     res.json({ ok: true, ...next });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+/** GET /api/qr-bank-map — bảng tra tài khoản Zalo + Nhóm khách -> Tài khoản nhận hiện tại. */
+app.get('/api/qr-bank-map', (req, res) => {
+  res.json({ ok: true, rows: bankMapStore.get() });
+});
+
+/**
+ * PUT /api/qr-bank-map — ghi đè TOÀN BỘ bảng (UI gửi nguyên mảng rows đã sửa).
+ * body: { rows: [{account, nhomKhach, bankAccount}] }. Ghi ra file -> hiệu lực NGAY.
+ */
+app.put('/api/qr-bank-map', (req, res) => {
+  const { rows } = req.body || {};
+  if (!Array.isArray(rows)) return res.status(400).json({ ok: false, error: 'Thiếu rows (mảng)' });
+  try {
+    res.json({ ok: true, rows: bankMapStore.set(rows) });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }
