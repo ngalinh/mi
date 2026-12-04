@@ -966,16 +966,18 @@ async function sendQrPayment(page, { account, amount }) {
       page.locator('[title*="Tạo mã QR" i]'),
       page.locator('[aria-label*="Tạo mã QR" i]'),
     ];
-    let opened = false;
-    for (const candidate of trigger) {
-      const btn = candidate.first();
-      if (await btn.count().catch(() => 0)) {
-        await btn.click({ timeout: 5000 }).catch(() => {});
-        opened = true;
-        break;
+    // Toolbar icon có thể chưa kịp render ngay sau khi vừa gửi tin xong -> chờ (không check 1 lần
+    // rồi bỏ cuộc), giống convention chờ UI ở các bước khác trong file này.
+    let triggerBtn = null;
+    await waitUntil(page, 'nút "Tạo mã QR chuyển khoản"', async () => {
+      for (const candidate of trigger) {
+        const el = candidate.first();
+        if (await el.isVisible().catch(() => false)) { triggerBtn = el; return true; }
       }
-    }
-    if (!opened) return { sent: false, reason: 'QR_KHONG_THAY_NUT_MO', amount };
+      return false;
+    }, { timeoutMs: 15000 }).catch(() => {});
+    if (!triggerBtn) return { sent: false, reason: 'QR_KHONG_THAY_NUT_MO', amount };
+    await triggerBtn.click({ timeout: 5000 }).catch(() => {});
 
     const dialog = page.locator('.v-dialog:visible, [role="dialog"]:visible').filter({ hasText: QR_DIALOG_TEXT }).first();
     await waitUntil(page, 'modal "Tạo mã QR chuyển khoản"', async () => await dialog.isVisible().catch(() => false));
