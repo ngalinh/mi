@@ -86,3 +86,20 @@ test('timeout reports visible account labels and matching count, excluding hidde
   });
   assert.equal(h.clicks(), 0);
 });
+
+
+test('Vuetify bank title with middle dot matches configured dash and verifies selection', async () => {
+  const label = 'MB - NL · 311199011';
+  const h = custom([{ label }, { label: 'MB - NL · 3111990119' }]);
+  await selectQrBank(h.page, h.dialog, h.control, BANK, waitUntil);
+  assert.equal(h.clicks(), 1);
+  assert.equal(await readQrControl(h.control), label);
+  await selectQrBank(h.page, h.dialog, h.control, BANK, waitUntil);
+  assert.equal(h.clicks(), 1);
+});
+
+test('middle dot matching still rejects different banks and account numbers', async () => {
+  const h = custom([{ label: 'MB - NL · 3111990119' }, { label: 'VCB - NL · 311199011' }]);
+  await assert.rejects(selectQrBank(h.page, h.dialog, h.control, BANK, waitUntil), /timeout: tuỳ chọn/);
+  assert.equal(h.clicks(), 0);
+});

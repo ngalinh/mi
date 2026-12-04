@@ -1,7 +1,7 @@
 'use strict';
 
 const normalizeBank = text => String(text || '').normalize('NFC')
-  .replace(/[–—−]/g, '-').replace(/\s+/g, ' ').replace(/\s*-\s*/g, '-').trim();
+  .replace(/[–—−·]/g, '-').replace(/\s+/g, ' ').replace(/\s*-\s*/g, '-').trim();
 
 async function readQrControl(control) {
   if (await control.evaluate(el => el.tagName === 'SELECT')) {
@@ -36,7 +36,7 @@ async function selectQrBank(page, dialog, control, bankAccount, waitUntil) {
     // displayed labels inside this dialog and visible popup containers only.
     // A nested title can match even when the row includes a subtitle/icon.
     const escaped = normalizeBank(bankAccount).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      .replace(/ /g, '\\s+').replace(/-/g, '\\s*[-–—−]\\s*');
+      .replace(/ /g, '\\s+').replace(/-/g, '\\s*[-–—−·]\\s*');
     const label = new RegExp(`^\\s*${escaped}\\s*$`);
     const scopes = dialog.or(page.locator('.v-overlay__content:visible, [role="listbox"]:visible, [role="menu"]:visible'));
     const candidates = scopes.getByText(label).locator('visible=true');
