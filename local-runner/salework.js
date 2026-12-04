@@ -1080,6 +1080,8 @@ async function sendQrPayment(page, { account, amount }) {
  * @returns {Promise<{ok:boolean}>}
  */
 async function sendBaoHang({ profile = 'default', account, keyword, name, message, strictMatch = false, imagePaths = [], notifyTarget = 'group', keepContext = false, closeAfterSend = config.closeAfterSend, forceQr = false }) {
+  // Bỏ khoảng trắng thừa khi copy SĐT trước khi kiểm tra và điền ô tìm Zalo.
+  keyword = keyword == null ? '' : String(keyword).trim();
   if (!keyword && !name) throw new Error('Thiếu keyword (SĐT) hoặc name (tên khách).');
   if (!message && !(imagePaths && imagePaths.length)) throw new Error('Thiếu nội dung tin nhắn.');
 
