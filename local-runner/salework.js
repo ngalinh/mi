@@ -683,15 +683,18 @@ async function searchAndClickConversation(page, { name, phone, strictMatch = fal
         // Không hàng nào khớp text nhưng mục chỉ có ĐÚNG 1 hàng và đang tìm bằng SĐT -> hàng đó
         // CÓ THỂ là kết quả Zalo đã tự lọc theo SĐT (chỉ là không hiện số trong tên/preview, vd nhóm
         // đặt tên riêng) — NHƯNG Zalo search theo SĐT cũng có thể trả về 1 NHÓM CỘNG ĐỒNG không liên
-        // quan (có thành viên đăng ký đúng SĐT này). Đã có tên khách (nameHint, từ đơn hàng) thì BẮT
-        // BUỘC đối chiếu luôn ở đây trước khi tin — hàng không chứa tên khách -> KHÔNG tin (coi như
+        // quan (có thành viên đăng ký đúng SĐT này). Rủi ro gửi nhầm chỉ có ở NHÓM (cộng đồng lạ) ->
+        // CHỈ đối chiếu tên khách khi hàng là NHÓM; hàng không chứa tên khách -> KHÔNG tin (coi như
         // không tìm thấy), tránh gửi nhầm đơn hàng/thông tin riêng ra nhóm công khai không liên quan.
+        // Hàng là CHAT CÁ NHÂN (1-1) thì tin như cũ dù tên hiển thị đã bị CSKH đổi khác tên khách
+        // trong đơn hàng — search SĐT ra đúng 1 chat 1-1 không thể là "nhóm lạ" nên không cần đối
+        // chiếu tên, tránh bỏ lỡ hội thoại đúng chỉ vì tên hiển thị không khớp.
         // Không có nameHint để đối chiếu (hiếm) thì vẫn tin như cũ, không còn cách nào khác.
         // KHÔNG áp dụng khi tìm bằng TÊN (dễ khớp nhầm khách khác trùng tên) hoặc khi mục có nhiều
         // hơn 1 hàng (không còn cách phân biệt hàng nào đúng nếu bỏ đối chiếu text).
         const nameNeedle = nameHint ? deacc(nameHint) : '';
         const trustOnlyRow = !matches.length && sectionLeaves.length === 1 && terms.some((m) => m.phone)
-          && (!nameNeedle || sectionLeaves[0].textDeacc.includes(nameNeedle));
+          && (!sectionLeaves[0].isGroup || !nameNeedle || sectionLeaves[0].textDeacc.includes(nameNeedle));
         // Nhiều hàng khớp SĐT (Zalo đã tự lọc khi gõ SĐT) nhưng KHÔNG hàng nào hiện SĐT trong
         // tên/preview (nhóm đặt tên riêng) -> đối chiếu thêm bằng tên Zalo đã LƯU SẴN cho đúng SĐT
         // này (Danh bạ, không phải tên khách tự nhập nên không lo trùng người khác). Chỉ nhận khi
