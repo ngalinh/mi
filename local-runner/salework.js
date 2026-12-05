@@ -681,15 +681,21 @@ async function searchAndClickConversation(page, { name, phone, strictMatch = fal
         // trong cùng mục -> loại, giữ hàng lá) trước khi đếm, thay vì chỉ lọc sau khi đã chọn pool0.
         const sectionLeaves = sectionRows.filter((a) => !sectionRows.some((b) => b.el !== a.el && a.el.contains(b.el)));
         // Không hàng nào khớp text nhưng mục chỉ có ĐÚNG 1 hàng và đang tìm bằng SĐT -> hàng đó
-        // chính là kết quả Zalo đã tự lọc theo SĐT (chỉ là không hiện số trong tên/preview, vd nhóm
-        // đặt tên riêng). KHÔNG áp dụng khi tìm bằng TÊN (dễ khớp nhầm khách khác trùng tên) hoặc
-        // khi mục có nhiều hơn 1 hàng (không còn cách phân biệt hàng nào đúng nếu bỏ đối chiếu text).
-        const trustOnlyRow = !matches.length && sectionLeaves.length === 1 && terms.some((m) => m.phone);
+        // CÓ THỂ là kết quả Zalo đã tự lọc theo SĐT (chỉ là không hiện số trong tên/preview, vd nhóm
+        // đặt tên riêng) — NHƯNG Zalo search theo SĐT cũng có thể trả về 1 NHÓM CỘNG ĐỒNG không liên
+        // quan (có thành viên đăng ký đúng SĐT này). Đã có tên khách (nameHint, từ đơn hàng) thì BẮT
+        // BUỘC đối chiếu luôn ở đây trước khi tin — hàng không chứa tên khách -> KHÔNG tin (coi như
+        // không tìm thấy), tránh gửi nhầm đơn hàng/thông tin riêng ra nhóm công khai không liên quan.
+        // Không có nameHint để đối chiếu (hiếm) thì vẫn tin như cũ, không còn cách nào khác.
+        // KHÔNG áp dụng khi tìm bằng TÊN (dễ khớp nhầm khách khác trùng tên) hoặc khi mục có nhiều
+        // hơn 1 hàng (không còn cách phân biệt hàng nào đúng nếu bỏ đối chiếu text).
+        const nameNeedle = nameHint ? deacc(nameHint) : '';
+        const trustOnlyRow = !matches.length && sectionLeaves.length === 1 && terms.some((m) => m.phone)
+          && (!nameNeedle || sectionLeaves[0].textDeacc.includes(nameNeedle));
         // Nhiều hàng khớp SĐT (Zalo đã tự lọc khi gõ SĐT) nhưng KHÔNG hàng nào hiện SĐT trong
         // tên/preview (nhóm đặt tên riêng) -> đối chiếu thêm bằng tên Zalo đã LƯU SẴN cho đúng SĐT
         // này (Danh bạ, không phải tên khách tự nhập nên không lo trùng người khác). Chỉ nhận khi
         // khớp CHÍNH XÁC đúng 1 hàng; khớp 0 hay >1 hàng thì vẫn chưa đủ chắc, để pool0 rỗng như cũ.
-        const nameNeedle = nameHint ? deacc(nameHint) : '';
         const nameMatches = (!matches.length && sectionLeaves.length > 1 && nameNeedle)
           ? sectionLeaves.filter((r) => r.textDeacc.includes(nameNeedle))
           : [];
