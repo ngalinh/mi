@@ -343,6 +343,7 @@ async function notifyOne(order, opts = {}) {
             prepareMessage,
             strictMatch: opts.strictMatch === true, // luồng bot: chỉ gửi khi khớp chắc chắn
             notifyTarget: target,
+            nhomKhach: order.customerGroup, // Nhóm khách THẬT (Basso API) cho bước tự tạo QR chuyển khoản
           });
         } catch (err) {
           result = { ok: false, error: err.message };
@@ -371,6 +372,7 @@ async function notifyOne(order, opts = {}) {
               prepareMessage,
               strictMatch: opts.strictMatch === true,
               notifyTarget: altTarget,
+              nhomKhach: order.customerGroup,
             });
           } catch (err) {
             result = { ok: false, error: err.message };

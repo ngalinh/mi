@@ -303,8 +303,13 @@ Chỉ tự gửi QR khi số tiền tìm được **lớn hơn 0 và dưới ng�
 `QR_PAYMENT_MAX_AMOUNT`). Không tìm thấy số tiền, số tiền = 0, hoặc từ ngưỡng trở lên → bỏ qua
 bước QR (tin báo hàng vẫn gửi bình thường).
 
-**Chọn đúng Tài khoản nhận**: mỗi (tài khoản Zalo đang gửi + "Nhóm khách" hiện có trên modal — bot
-chỉ ĐỌC, không tự chọn) tra ra 1 tài khoản ngân hàng khác nhau, khai báo qua `.env`:
+**Lấy "Nhóm khách"**: ưu tiên dùng THẲNG field Basso API trả về cho từng đơn (`customer_group_name`
+→ `customerGroup` trong `bassoApi.normalizeOrder`, vd "Khách Lẻ"/"CTV"/"Sỉ vừa" — xác nhận qua
+`/api/basso/debug-list`), truyền xuống runner qua `nhomKhach`. Chỉ khi field này trống mới đọc lại
+DOM dropdown "Nhóm khách" trên modal (bot chỉ ĐỌC, không tự chọn) làm phương án dự phòng.
+
+**Chọn đúng Tài khoản nhận**: mỗi (tài khoản Zalo đang gửi + Nhóm khách ở trên) tra ra 1 tài khoản
+ngân hàng khác nhau, khai báo qua `.env`:
 
 ```
 QR_PAYMENT_ENABLED=true
