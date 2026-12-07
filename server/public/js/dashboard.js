@@ -149,6 +149,7 @@
     warehouseDate: o.warehouseDate, orderCode: orderCodeOf(o),
     noiDungBaoHang: o.noiDungBaoHang, noiDungBaoShip: o.noiDungBaoShip,
     saleChannel: o.saleChannel, saleChannelLabel: o.saleChannelLabel,
+    customerGroup: o.customerGroup,
   });
 
   // ---------------- Tabs nhân viên ----------------
