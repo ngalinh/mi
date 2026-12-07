@@ -16,6 +16,7 @@
     if (p === 'syslog') loadSystemLog();
     if (p === 'shiptpl') loadShipTemplates();
     if (p === 'qrtest') loadQrTest();
+    if (p === 'mode') loadBankMap();
   });
 
   // ---------------- Nhân viên (lưu thật ở server: SQLite /api/staff) ----------------

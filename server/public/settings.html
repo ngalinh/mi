@@ -223,12 +223,12 @@
             <div class="mode-row">
               <div class="mode-info">
                 <div class="mode-title">Tự tạo mã QR chuyển khoản sau khi báo hàng 🧪 (đang thử nghiệm)</div>
-                <div class="mode-desc">Nội dung báo hàng còn khoản cần thu (dòng "Còn lại"/"Công nợ hàng đã về VN" dưới ngưỡng) thì bot tự mở modal "Tạo mã QR chuyển khoản" trên zalo.basso.vn, chọn đúng <strong>Tài khoản nhận</strong> (tra theo tài khoản Zalo + loại khách ở tab <strong>Test QR</strong>) và điền đúng <strong>Số tiền</strong> rồi gửi.</div>
+                <div class="mode-desc">Nội dung báo hàng còn khoản cần thu (dòng "Còn lại"/"Công nợ hàng đã về VN" dưới ngưỡng) thì bot tự mở modal "Tạo mã QR chuyển khoản" trên zalo.basso.vn, chọn đúng <strong>Tài khoản nhận</strong> (tra theo tài khoản Zalo + loại khách ở bảng bên dưới) và điền đúng <strong>Số tiền</strong> rồi gửi.</div>
                 <details class="mode-more">
                   <summary>Chi tiết cách hoạt động</summary>
                   <div class="mode-more-body">
                     ⚠️ Selector mở modal + chọn 2 dropdown ("Nhóm khách", "Tài khoản nhận") <strong>chưa chạy thử trên giao diện thật</strong> — nên test bằng tab <strong>Test QR</strong> (mục "Gửi thử THẬT") trước khi bật ở đây cho luồng báo hàng thật.<br>
-                    Khai báo đủ mapping "Tài khoản Zalo + Nhóm khách -> Tài khoản nhận" ở tab <strong>Test QR</strong> trước khi bật, không thì mọi lượt gửi đều bị bỏ qua bước QR (không gửi sai).<br>
+                    Khai báo đủ <strong>Bảng tra Tài khoản ngân hàng</strong> ngay bên dưới trước khi bật, không thì mọi lượt gửi đều bị bỏ qua bước QR (không gửi sai).<br>
                     Không khớp mapping hoặc lỗi bước QR không làm hỏng tin báo hàng đã gửi thành công — chỉ bỏ qua riêng bước tạo QR.
                   </div>
                 </details>
@@ -238,6 +238,29 @@
                 <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
                 <span class="switch-text">…</span>
               </button>
+            </div>
+            <div class="mode-row">
+              <div class="mode-info" style="width:100%;">
+                <div class="mode-title">Bảng tra Tài khoản ngân hàng</div>
+                <div class="mode-desc">
+                  Mỗi dòng: 1 tài khoản Zalo + 1 "Nhóm khách" (đúng như hiện trong modal QR) tra ra
+                  1 "Tài khoản nhận" (gõ đúng nguyên văn như trong dropdown "Tài khoản nhận" của modal).
+                </div>
+                <table style="width:100%; border-collapse:collapse; margin:10px 0;">
+                  <thead>
+                    <tr>
+                      <th style="text-align:left; padding:6px 8px; font-size:13px; color:var(--muted);">Tài khoản Zalo</th>
+                      <th style="text-align:left; padding:6px 8px; font-size:13px; color:var(--muted);">Nhóm khách</th>
+                      <th style="text-align:left; padding:6px 8px; font-size:13px; color:var(--muted);">Tài khoản nhận</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="qrBankMapRows"></tbody>
+                </table>
+                <button class="btn small secondary" id="qrBankMapAddRow">+ Thêm dòng</button>
+                <button class="btn accent" id="qrBankMapSaveBtn">Lưu bảng</button>
+                <div class="mode-detail" id="qrBankMapResult" style="margin-top:10px;"></div>
+              </div>
             </div>
           </div>
 
@@ -333,9 +356,8 @@
         <div class="card hidden" data-panel-content="qrtest" style="margin-top:14px;">
           <div class="card-header"><h2>Test QR chuyển khoản 🧪</h2></div>
           <div class="muted" style="font-size:13px; margin:-10px 0 16px;">
-            Trang test RIÊNG, không đụng tới luồng báo hàng/report thật. Xem mục
-            "Tự tạo mã QR chuyển khoản sau khi báo hàng" trong README.md để biết cách khai báo
-            <code>QR_PAYMENT_BANK_MAP</code>.
+            Trang test RIÊNG, không đụng tới luồng báo hàng/report thật. Bật/tắt tính năng và
+            khai báo Bảng tra Tài khoản ngân hàng ở tab <strong>Chế độ</strong> (mục "QR chuyển khoản").
           </div>
 
           <h3 style="margin:0 0 8px;">1. Xem trước (không gửi gì)</h3>
@@ -361,27 +383,6 @@
           <button class="btn accent" id="qrTestSendBtn">Gửi thử</button>
           <div class="mode-detail" id="qrTestResult" style="margin-top:10px;"></div>
 
-          <hr style="margin:20px 0; border:none; border-top:1px solid var(--border);" />
-
-          <h3 style="margin:0 0 8px;">3. Bảng tra Tài khoản ngân hàng</h3>
-          <div class="muted" style="font-size:13px; margin:0 0 10px;">
-            Mỗi dòng: 1 tài khoản Zalo + 1 "Nhóm khách" (đúng như hiện trong modal QR) tra ra
-            1 "Tài khoản nhận" (gõ đúng nguyên văn như trong dropdown "Tài khoản nhận" của modal).
-          </div>
-          <table style="width:100%; border-collapse:collapse; margin-bottom:10px;">
-            <thead>
-              <tr>
-                <th style="text-align:left; padding:6px 8px; font-size:13px; color:var(--muted);">Tài khoản Zalo</th>
-                <th style="text-align:left; padding:6px 8px; font-size:13px; color:var(--muted);">Nhóm khách</th>
-                <th style="text-align:left; padding:6px 8px; font-size:13px; color:var(--muted);">Tài khoản nhận</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody id="qrBankMapRows"></tbody>
-          </table>
-          <button class="btn small secondary" id="qrBankMapAddRow">+ Thêm dòng</button>
-          <button class="btn accent" id="qrBankMapSaveBtn">Lưu bảng</button>
-          <div class="mode-detail" id="qrBankMapResult" style="margin-top:10px;"></div>
         </div>
 
         <div class="card hidden" data-panel-content="log" style="margin-top:14px;">
