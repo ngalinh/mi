@@ -27,6 +27,7 @@ async function waitEntryReady(page) {
   });
 }
 const testModeStore = require('./testModeStore');
+const qrEnabledStore = require('./qrEnabledStore');
 const accountsStore = require('./accountsStore');
 const { getPage, closeContext, withProfileLock } = require('./browser');
 
@@ -1141,7 +1142,9 @@ async function sendBaoHang({ profile = 'default', account, keyword, name, messag
       // Tự tạo mã QR chuyển khoản — CHỈ khi đã bật qua QR_PAYMENT_ENABLED (mặc định tắt, xem
       // README) và nội dung có số tiền cần thanh toán dưới ngưỡng. Lỗi ở bước này KHÔNG được
       // làm fail tin báo hàng đã gửi thành công (xem ghi chú trong sendQrPayment).
-      if ((config.qrPayment.enabled || forceQr) && message) {
+      // Đọc lại mỗi lần gửi (không chỉ 1 lần lúc khởi động) -> bật/tắt qua UI Cài đặt -> Chế
+      // độ có hiệu lực NGAY, không cần restart runner (xem qrEnabledStore.js).
+      if ((qrEnabledStore.get().enabled || forceQr) && message) {
         const qr = shouldSendQr(message, { maxAmount: config.qrPayment.maxAmount });
         if (qr.send) {
           // forceNhomKhach CHỈ áp dụng khi forceQr (nút "Gửi thử") — không ảnh hưởng luồng báo hàng thật.

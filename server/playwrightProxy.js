@@ -44,7 +44,7 @@ async function getLocalHealth() {
     const res = await fetch(localUrl('/health'), { timeout: 5000 });
     if (!res.ok) return { online: false };
     const j = await res.json();
-    return { online: true, testMode: !!j.testMode, testPhones: j.testPhones || [] };
+    return { online: true, testMode: !!j.testMode, testPhones: j.testPhones || [], qrEnabled: !!j.qrEnabled };
   } catch {
     return { online: false };
   }

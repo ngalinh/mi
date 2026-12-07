@@ -178,6 +178,7 @@ app.get('/api/health', async (req, res) => {
       online: h.online,
       testMode: h.testMode || false,
       testPhones: h.testPhones || [],
+      qrEnabled: h.qrEnabled || false,
       // Thông tin runner tự đăng ký (Xeko pattern). registered.url='' nghĩa là đang dùng
       // PLAYWRIGHT_LOCAL_URL tĩnh trong .env.
       registered: localRegistry.getInfo(),
@@ -269,6 +270,25 @@ app.get('/api/test-mode', (req, res) => proxyTestMode(req, res, 'GET', false));
 app.put('/api/test-mode', async (req, res) => {
   if (await guardAdmin(req, res)) return;
   proxyTestMode(req, res, 'PUT', true);
+});
+
+// ---- Bật/tắt tự tạo mã QR chuyển khoản sau khi báo hàng — forward xuống runner (nơi thực
+// thi) để hiệu lực NGAY không cần sửa .env + restart. ----
+async function proxyQrEnabled(req, res, method, useBody) {
+  try {
+    const { status, data } = await forwardAccounts(method, '/api/qr-enabled', {
+      body: useBody ? req.body : undefined,
+    });
+    res.status(status).json(data);
+  } catch (e) {
+    res.status(504).json({ ok: false, error: `Không kết nối được local-runner: ${e.message}` });
+  }
+}
+app.get('/api/qr-enabled', (req, res) => proxyQrEnabled(req, res, 'GET', false));
+// BẬT = bắt đầu tự gửi QR chuyển khoản cho khách thật (thao tác rủi ro cao) -> chỉ Admin.
+app.put('/api/qr-enabled', async (req, res) => {
+  if (await guardAdmin(req, res)) return;
+  proxyQrEnabled(req, res, 'PUT', true);
 });
 
 // ---- Bảng tra "tài khoản Zalo + Nhóm khách -> Tài khoản nhận" (QR chuyển khoản) ----

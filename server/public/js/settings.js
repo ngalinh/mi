@@ -1072,6 +1072,36 @@
     } catch (e) { App.toast(`❌ ${e.message}`, 6000); }
   }
 
+  // ---- Tự tạo mã QR chuyển khoản (bật/tắt qua UI thay vì sửa .env + restart) ----
+  let qrEnabled = false;
+  let qrEnabledKnown = false;
+
+  function renderQrEnabled(t, online = true) {
+    const badge = $('qrEnabledBadge');
+    if (!badge) return;
+    if (!online || !t) {
+      qrEnabledKnown = false;
+      setSwitch(badge, false, 'Local-runner offline', { muted: true, disabled: true });
+      return;
+    }
+    qrEnabledKnown = true;
+    qrEnabled = !!t.enabled;
+    setSwitch(badge, qrEnabled, qrEnabled ? 'Bật' : 'Tắt');
+  }
+
+  async function toggleQrEnabled() {
+    if (!qrEnabledKnown) { App.toast('⚠️ Local-runner offline — chưa đổi được', 4000); return; }
+    const next = !qrEnabled;
+    if (next && !confirm('BẬT tự tạo mã QR chuyển khoản? Bot sẽ tự gửi QR cho khách thật (đã chạy thử kỹ ở tab Test QR chưa?). Chắc chắn?')) return;
+    try {
+      const t = await App.api('/api/qr-enabled', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: next }),
+      });
+      renderQrEnabled(t, true);
+      App.toast(next ? '✅ Đã bật tự tạo mã QR chuyển khoản' : '⏸️ Đã tắt tự tạo mã QR chuyển khoản');
+    } catch (e) { App.toast(`❌ ${e.message}`, 6000); }
+  }
+
   async function loadHealth() {
     try {
       const h = await App.api('/api/health');
@@ -1087,6 +1117,7 @@
         { testMode: h.localRunner.testMode, testPhones: h.localRunner.testPhones },
         !!h.localRunner.online,
       );
+      renderQrEnabled({ enabled: h.localRunner.qrEnabled }, !!h.localRunner.online);
     } catch { /* ignore */ }
   }
 
@@ -1123,6 +1154,7 @@
   $('alertTest').addEventListener('click', testAlert);
   $('bassoBtn').addEventListener('click', pingBasso);
   $('testModeBadge').addEventListener('click', toggleTestMode);
+  { const qb = $('qrEnabledBadge'); if (qb) qb.addEventListener('click', toggleQrEnabled); }
   $('testPhonesSave').addEventListener('click', saveTestPhones);
   $('testPhonesInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveTestPhones(); });
 

@@ -217,6 +217,30 @@
             </div>
           </div>
 
+          <!-- Nhóm: QR chuyển khoản -->
+          <div class="mode-group">
+            <div class="mode-group-title">QR chuyển khoản</div>
+            <div class="mode-row">
+              <div class="mode-info">
+                <div class="mode-title">Tự tạo mã QR chuyển khoản sau khi báo hàng 🧪 (đang thử nghiệm)</div>
+                <div class="mode-desc">Nội dung báo hàng còn khoản cần thu (dòng "Còn lại"/"Công nợ hàng đã về VN" dưới ngưỡng) thì bot tự mở modal "Tạo mã QR chuyển khoản" trên zalo.basso.vn, chọn đúng <strong>Tài khoản nhận</strong> (tra theo tài khoản Zalo + loại khách ở tab <strong>Test QR</strong>) và điền đúng <strong>Số tiền</strong> rồi gửi.</div>
+                <details class="mode-more">
+                  <summary>Chi tiết cách hoạt động</summary>
+                  <div class="mode-more-body">
+                    ⚠️ Selector mở modal + chọn 2 dropdown ("Nhóm khách", "Tài khoản nhận") <strong>chưa chạy thử trên giao diện thật</strong> — nên test bằng tab <strong>Test QR</strong> (mục "Gửi thử THẬT") trước khi bật ở đây cho luồng báo hàng thật.<br>
+                    Khai báo đủ mapping "Tài khoản Zalo + Nhóm khách -> Tài khoản nhận" ở tab <strong>Test QR</strong> trước khi bật, không thì mọi lượt gửi đều bị bỏ qua bước QR (không gửi sai).<br>
+                    Không khớp mapping hoặc lỗi bước QR không làm hỏng tin báo hàng đã gửi thành công — chỉ bỏ qua riêng bước tạo QR.
+                  </div>
+                </details>
+                <div class="mode-detail" id="qrEnabledStatus" style="font-weight:400; color:var(--muted);"></div>
+              </div>
+              <button class="switch" id="qrEnabledBadge" role="switch" aria-checked="false" title="Bật/tắt tự tạo mã QR chuyển khoản">
+                <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+                <span class="switch-text">…</span>
+              </button>
+            </div>
+          </div>
+
           <!-- Nhóm 2: Nhắc & an toàn -->
           <div class="mode-group">
             <div class="mode-group-title">Nhắc &amp; an toàn</div>

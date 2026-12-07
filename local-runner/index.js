@@ -15,6 +15,7 @@ const { profileExists, profilePath, openForLogin, closeAll, closeContext, withPr
 const accountsStore = require('./accountsStore');
 const testModeStore = require('./testModeStore');
 const bankMapStore = require('./bankMapStore');
+const qrEnabledStore = require('./qrEnabledStore');
 const loginHistory = require('./loginHistory');
 const { checkLoggedIn } = require('./salework');
 const { checkLoggedInFb } = require('./facebook');
@@ -55,6 +56,7 @@ app.get('/health', (req, res) => {
     service: 'doraemi-local-runner',
     testMode: tm.testMode,
     testPhones: tm.testPhones,
+    qrEnabled: qrEnabledStore.get().enabled,
     time: new Date().toISOString(),
   });
 });
@@ -82,6 +84,21 @@ app.put('/api/test-mode', (req, res) => {
   const { testMode, testPhones } = req.body || {};
   try {
     const next = testModeStore.set({ testMode, testPhones });
+    res.json({ ok: true, ...next });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+/** GET /api/qr-enabled — bật/tắt tự tạo mã QR chuyển khoản hiện tại. */
+app.get('/api/qr-enabled', (req, res) => {
+  res.json({ ok: true, ...qrEnabledStore.get() });
+});
+
+/** PUT /api/qr-enabled — bật/tắt. body: { enabled: boolean }. Ghi ra file -> hiệu lực NGAY. */
+app.put('/api/qr-enabled', (req, res) => {
+  try {
+    const next = qrEnabledStore.set(req.body?.enabled);
     res.json({ ok: true, ...next });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });

@@ -65,5 +65,8 @@ module.exports = {
     // File override (chỉnh qua UI Cài đặt -> Test QR, PUT /api/qr-bank-map) — ưu tiên hơn
     // QR_PAYMENT_BANK_MAP ở trên, có hiệu lực NGAY không cần restart. Xem bankMapStore.js.
     bankMapFile: path.join(__dirname, '..', 'config', 'qr-bank-map.json'),
+    // File override bật/tắt (chỉnh qua UI Cài đặt -> Chế độ, PUT /api/qr-enabled) — ưu tiên
+    // hơn QR_PAYMENT_ENABLED ở trên, có hiệu lực NGAY không cần restart. Xem qrEnabledStore.js.
+    enabledFile: path.join(__dirname, '..', 'config', 'qr-enabled.json'),
   },
 };
