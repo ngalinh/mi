@@ -246,6 +246,9 @@ function normalizeOrder(raw) {
     // web Basso có hiện nhưng API không trả, nay đã trả thẳng, không cần suy đoán qua NV nữa).
     saleChannel: raw.sale_channel || '',
     saleChannelLabel: raw.sale_channel_label || raw.sale_channel || '',
+    // Loại khách hàng (Khách Lẻ/CTV/Sỉ vừa...) — Basso mới bổ sung field này vào
+    // getArrivedVnList (raw.customer_group_name), xác nhận qua /api/basso/debug-list.
+    customerGroup: raw.customer_group_name || '',
   };
 }
 
