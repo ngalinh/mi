@@ -1392,14 +1392,16 @@
     qrBankBusy = busy;
     $('qrBankMapSaveBtn').disabled = busy || !qrBankLoaded;
     $('qrBankMapAddRow').disabled = busy || !qrBankLoaded;
+    { const b = $('qrBankMapAddGroupRows'); if (b) b.disabled = busy || !qrBankLoaded; }
     $('qrBankMapRows').querySelectorAll('input, select, button').forEach(el => { el.disabled = busy; });
   }
   // Nhóm khách THẬT lấy từ Basso API (xem bassoApi.normalizeOrder -> customerGroup) — danh sách
-  // đã thấy qua /api/basso/debug-list. "Tất cả các khách" là giá trị ĐẶC BIỆT (không phải nhóm
-  // khách thật của Basso): chọn dòng này để 1 tài khoản Zalo áp dụng CHUNG 1 tài khoản nhận cho
-  // MỌI loại khách, khỏi phải thêm riêng từng dòng Khách Lẻ/CTV/Sỉ vừa (xem salework.js: khi không
-  // khớp đúng nhóm khách của đơn, tra tiếp dòng "Tất cả các khách" của account đó).
-  const QR_NHOM_KHACH_OPTIONS = ['Khách Lẻ', 'CTV', 'Sỉ vừa', 'Tất cả các khách'];
+  // đã thấy qua /api/basso/debug-list.
+  const QR_KNOWN_CUSTOMER_GROUPS = ['Khách Lẻ', 'CTV', 'Sỉ vừa'];
+  // "Tất cả các khách" là giá trị ĐẶC BIỆT (không phải nhóm khách thật của Basso): chọn dòng này
+  // để 1 tài khoản Zalo áp dụng CHUNG 1 tài khoản nhận cho MỌI loại khách, khỏi phải thêm riêng
+  // từng dòng (xem salework.js: khi không khớp đúng nhóm khách của đơn, tra tiếp dòng này).
+  const QR_NHOM_KHACH_OPTIONS = [...QR_KNOWN_CUSTOMER_GROUPS, 'Tất cả các khách'];
 
   function addBankRow(row = {}) {
     const tr = document.createElement('tr');
@@ -1455,6 +1457,11 @@
   if ($('qrBankMapRows')) {
     bankBusy(false);
     $('qrBankMapAddRow').addEventListener('click', () => addBankRow());
+    { const b = $('qrBankMapAddGroupRows'); if (b) b.addEventListener('click', () => {
+      // Thêm sẵn 1 dòng cho mỗi loại khách Basso đã xác nhận -> chỉ cần điền Tài khoản
+      // Zalo + Tài khoản nhận cho từng dòng thay vì tự gõ/chọn nhóm khách 3 lần.
+      QR_KNOWN_CUSTOMER_GROUPS.forEach((nhomKhach) => addBankRow({ nhomKhach }));
+    }); }
     $('qrBankMapSaveBtn').addEventListener('click', async () => {
       if (!qrBankLoaded || qrBankBusy) return;
       const out = $('qrBankMapResult');
