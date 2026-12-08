@@ -677,6 +677,11 @@ thead th {
    laptop. Giảm padding ngang ô để bảng gọn ~1330px -> vừa khít desktop, khỏi phải cuộn.
    (.items-table ở dưới có rule padding riêng nên không bị ảnh hưởng.) */
 .table-wrap th, .table-wrap td { padding-left: 9px; padding-right: 9px; }
+/* Header gộp 2 thao tác Chọn/Delay: checkbox chọn-tất-cả + icon đồng hồ (chỉ để chú thích,
+   không bấm được — Delay tick theo từng dòng, không có "delay tất cả"). */
+.table-wrap th .th-chk, .table-wrap th .th-delay-ic { display: inline-flex; vertical-align: middle; cursor: default; }
+.table-wrap th .th-delay-ic { margin-left: 8px; color: var(--text-soft); }
+.table-wrap th .th-delay-ic .icon { width: 15px; height: 15px; }
 tbody tr { transition: background .12s var(--ease); }
 /* Kẻ sọc xen kẽ rất nhạt để mắt bám dòng khi liếc ngang qua nhiều cột.
    Đặt TRƯỚC hover & loại trừ để 2 trạng thái đó luôn đè lên được. */
@@ -824,7 +829,9 @@ tbody tr.main-row td:last-child { white-space: nowrap; }
   opacity: 1; background: var(--bg-soft); background-image: none;
   border-color: var(--border-strong); color: var(--text-soft); box-shadow: none;
 }
-.excl-wrap { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.excl-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+/* Gộp chung 1 cột với ô Chọn (bulk-select) — 2 nút thao tác khác nhau cạnh nhau cho gọn. */
+.chon-delay-cell { display: inline-flex; align-items: center; gap: 8px; }
 
 /* bảng sản phẩm đã về trong dòng mở rộng */
 .items-table { background: #fff; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
@@ -1536,8 +1543,13 @@ tbody tr.grouped-child > td:first-child { box-shadow: inset 4px 0 0 color-mix(in
 .group-expand:hover { background: var(--bg); color: var(--primary); }
 .group-expand.open { transform: rotate(90deg); color: var(--primary); }
 
-/* Ô tick Delay (loại trừ khỏi báo hàng loạt) + dòng đã loại trừ */
-.excl-cb { width: 17px; height: 17px; accent-color: var(--red); cursor: pointer; vertical-align: middle; }
+/* Ô tick Delay (loại trừ khỏi báo hàng loạt) — hiện thành icon đồng hồ thay vì ô vuông trơn,
+   để phân biệt rõ với checkbox "Chọn" đứng ngay cạnh trong cùng 1 cột gộp. */
+.excl-cb { position: absolute; opacity: 0; width: 17px; height: 17px; cursor: pointer; margin: 0; }
+.excl-ic { display: inline-flex; color: var(--muted); }
+.excl-ic .icon { width: 17px; height: 17px; }
+.excl-cb:checked + .excl-ic { color: var(--red); }
+.excl-wrap:hover .excl-ic { color: var(--text); }
 /* Đơn bị Loại trừ: nền mờ + gạch tên KH để báo "tạm hoãn", nhưng KHÔNG dùng
    opacity trên cả <tr> (sẽ làm mờ luôn dropdown lý do delay, khó tick). */
 tr.row-excluded { background: var(--bg-soft); }

@@ -11,8 +11,8 @@
   let currentGroupBy = ''; // gom dòng: '' = không gom | 'date' = theo ngày | 'customer' = theo khách | 'channel' = theo kênh (NV)
   let currentPage = 1;     // trang hiện tại (server-side)
   const PAGE_SIZE = 20;    // số đơn mỗi trang (giống Basso: ~20/trang -> 1193 đơn = 60 trang)
-  const COLSPAN = 15;      // số cột cho dòng full-width (chi tiết/nhóm/rỗng) — đã bỏ cột mũi tên mở rộng
-  const COLSPAN_CUST = 14; // nhóm theo KHÁCH: đã có 1 ô nút mở ở đầu (không đổi, bỏ cột mũi tên mở rộng ở hàng thường)
+  const COLSPAN = 14;      // số cột cho dòng full-width (chi tiết/nhóm/rỗng) — đã gộp cột Chọn + Delay
+  const COLSPAN_CUST = 13; // nhóm theo KHÁCH: đã có 1 ô nút mở ở đầu (đã gộp cột Chọn + Delay)
   let serverTotal = 0;     // tổng số đơn của trạng thái đang xem (do server trả)
   let pageCount = 1;       // tổng số trang hiện tại (client-mode: đếm theo NHÓM khi đang gom)
   // Chỉ còn dùng counts.todo (số "Chưa báo" all-time) cho nút Báo hàng loạt + dòng thông tin.
@@ -505,7 +505,7 @@
     const noteDirty = dirtyNotes.has(String(o.id));
     const noteVal = noteDirty ? dirtyNotes.get(String(o.id)) : o.note;
     const excludeCell = canBulk
-      ? `<label class="excl-wrap" title="Tick để đánh dấu Delay — loại khỏi Báo hàng loạt"><input type="checkbox" class="excl-cb" data-id="${App.esc(o.id)}" ${isExcl ? 'checked' : ''} /></label>`
+      ? `<label class="excl-wrap" title="Tick để đánh dấu Delay — loại khỏi Báo hàng loạt"><input type="checkbox" class="excl-cb" data-id="${App.esc(o.id)}" ${isExcl ? 'checked' : ''} /><span class="excl-ic">${App.icon('clock')}</span></label>`
       : '';
     // Luôn hiện cả 2 nút; nút nào chưa có nội dung thì disable, không cho gửi.
     const actionsCell = `<div class="action-cell">
@@ -518,7 +518,7 @@
     // nhân viên) — chọn ở đây rồi bấm nút Gửi hộp/xe cạnh bên vẫn dùng account vừa chọn.
     const rowAccountCell = deliveryCell(o);
     const main = `<tr class="main-row${gc} ${isExcl ? 'row-excluded' : ''}" data-id="${App.esc(o.id)}">
-      <td class="center"><input type="checkbox" class="bulk-select" data-id="${App.esc(o.id)}" aria-label="Chọn ${App.esc(o.customerName || o.id)} để báo hàng" ${selectedOrders.has(String(o.id)) ? 'checked' : ''} ${canSelectBulk(o) ? '' : 'disabled'}></td>
+      <td class="center"><div class="chon-delay-cell"><input type="checkbox" class="bulk-select" data-id="${App.esc(o.id)}" aria-label="Chọn ${App.esc(o.customerName || o.id)} để báo hàng" ${selectedOrders.has(String(o.id)) ? 'checked' : ''} ${canSelectBulk(o) ? '' : 'disabled'}>${excludeCell}</div></td>
       <td class="center">${App.esc(o.stt ?? '')}</td>
       <td>${App.esc(o.warehouseDate)}</td>
       <td class="cust">${customerNameCell(o)}</td>
@@ -533,7 +533,6 @@
         <input class="note-input${noteDirty ? ' dirty' : ''}" list="notePresets" data-id="${App.esc(o.id)}" value="${App.esc(noteVal)}" placeholder="Ghi chú..." />
         <button class="save-note${noteDirty ? ' dirty' : ''}" data-id="${App.esc(o.id)}" title="${noteDirty ? 'Ghi chú chưa lưu — bấm để lưu' : 'Lưu ghi chú'}">${App.icon('save')}</button>
       </div></td>
-      <td class="center">${excludeCell}</td>
       <td class="staff-col">${App.esc(o.staff)}</td>
       <td class="sender-col">${senderAccountCell(o)}</td>
     </tr>`;
@@ -2070,7 +2069,10 @@
     const headRow = document.querySelector('.table-wrap table thead tr');
     if (!headRow) return;
     headRow.innerHTML = `
-      <th class="center" style="width:64px"><label title="Chọn các đơn chưa báo trên trang này"><input type="checkbox" id="selectAllOrders" aria-label="Chọn tất cả đơn chưa báo trên trang này"> Chọn</label></th>
+      <th class="center" style="width:70px">
+        <label class="th-chk" title="Chọn các đơn chưa báo trên trang này"><input type="checkbox" id="selectAllOrders" aria-label="Chọn tất cả đơn chưa báo trên trang này"></label>
+        <span class="th-delay-ic" title="Delay — tick đồng hồ ở mỗi dòng để loại khỏi Báo hàng loạt">${App.icon('clock')}</span>
+      </th>
       <th class="center" style="width:50px">STT</th>
       <th title="Ngày nhập kho">Ngày về</th>
       <th>Khách hàng</th>
@@ -2082,7 +2084,6 @@
       <th>Trạng thái</th>
       <th style="width:120px" title="Kết quả gửi tin của lượt báo gần nhất">Kết quả gửi</th>
       <th>Ghi chú</th>
-      <th class="center" style="width:64px" title="Tick để đánh dấu Delay — loại khỏi Báo hàng loạt">Delay</th>
       <th>Nhân viên</th>
       <th style="width:160px" title="Người đã gửi lượt báo (Bot/nhân viên) & tài khoản Zalo/FB đã dùng">Người gửi / TK</th>`;
   }
