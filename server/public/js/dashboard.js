@@ -11,8 +11,8 @@
   let currentGroupBy = ''; // gom dòng: '' = không gom | 'date' = theo ngày | 'customer' = theo khách | 'channel' = theo kênh (NV)
   let currentPage = 1;     // trang hiện tại (server-side)
   const PAGE_SIZE = 20;    // số đơn mỗi trang (giống Basso: ~20/trang -> 1193 đơn = 60 trang)
-  const COLSPAN = 16;      // số cột cho dòng full-width (chi tiết/nhóm/rỗng) — đã thêm cột SĐT riêng
-  const COLSPAN_CUST = 15; // nhóm theo KHÁCH: đã có 1 ô nút mở ở đầu (thêm cột SĐT riêng)
+  const COLSPAN = 15;      // số cột cho dòng full-width (chi tiết/nhóm/rỗng) — đã bỏ cột mũi tên mở rộng
+  const COLSPAN_CUST = 14; // nhóm theo KHÁCH: đã có 1 ô nút mở ở đầu (không đổi, bỏ cột mũi tên mở rộng ở hàng thường)
   let serverTotal = 0;     // tổng số đơn của trạng thái đang xem (do server trả)
   let pageCount = 1;       // tổng số trang hiện tại (client-mode: đếm theo NHÓM khi đang gom)
   // Chỉ còn dùng counts.todo (số "Chưa báo" all-time) cho nút Báo hàng loạt + dòng thông tin.
@@ -519,7 +519,6 @@
     const rowAccountCell = deliveryCell(o);
     const main = `<tr class="main-row${gc} ${isExcl ? 'row-excluded' : ''}" data-id="${App.esc(o.id)}">
       <td class="center"><input type="checkbox" class="bulk-select" data-id="${App.esc(o.id)}" aria-label="Chọn ${App.esc(o.customerName || o.id)} để báo hàng" ${selectedOrders.has(String(o.id)) ? 'checked' : ''} ${canSelectBulk(o) ? '' : 'disabled'}></td>
-      <td class="center"><button class="expand-btn ${open ? 'open' : ''}" data-id="${App.esc(o.id)}">${App.icon('chevron')}</button></td>
       <td class="center">${App.esc(o.stt ?? '')}</td>
       <td>${App.esc(o.warehouseDate)}</td>
       <td class="cust">${customerNameCell(o)}</td>
@@ -785,9 +784,7 @@
     const opening = !openRows.has(key);
     if (opening) openRows.add(key); else openRows.delete(key);
     const detail = rowsEl.querySelector(`tr.detail-row[data-detail="${cssEsc(key)}"]`);
-    const btn = rowsEl.querySelector(`.expand-btn[data-id="${cssEsc(key)}"]`);
     if (detail) detail.classList.toggle('hidden', !openRows.has(key));
-    if (btn) btn.classList.toggle('open', openRows.has(key));
     if (opening) { const o = byId(id); if (o) loadItems(o); }
   }
   const cssEsc = (s) => String(s).replace(/"/g, '\\"');
@@ -1964,10 +1961,13 @@
   rowsEl.addEventListener('click', (e) => {
     const t = e.target;
     const ge = t.closest('.group-expand'); if (ge) return toggleGroup(ge.dataset.groupKey);
-    const exp = t.closest('.expand-btn'); if (exp) return toggleDetail(exp.dataset.id);
     const vc = t.closest('.view-content'); if (vc) return openModal(vc.dataset.id, vc.dataset.kind);
     const sz = t.closest('.send-zalo'); if (sz) return sz.dataset.stop ? stopManualSend(sz) : confirmSendRow(sz);
     const sn = t.closest('.save-note'); if (sn) return saveNote(sn.dataset.id);
+    // Click vào bất kỳ đâu trên dòng (ngoài các control tương tác bên trong) -> xổ/thu gọn
+    // danh sách sản phẩm, thay cho nút mũi tên cũ (đỡ chiếm diện tích 1 cột riêng).
+    if (t.closest('a, button, input, select, textarea, label, summary, details')) return;
+    const row = t.closest('tr.main-row'); if (row) return toggleDetail(row.dataset.id);
   });
   // Theo dõi ghi chú đang gõ: đánh dấu "chưa lưu" để render lại không làm mất,
   // và để auto-sync biết có nội dung cần giữ.
@@ -2071,7 +2071,6 @@
     if (!headRow) return;
     headRow.innerHTML = `
       <th class="center" style="width:64px"><label title="Chọn các đơn chưa báo trên trang này"><input type="checkbox" id="selectAllOrders" aria-label="Chọn tất cả đơn chưa báo trên trang này"> Chọn</label></th>
-      <th style="width:34px"></th>
       <th class="center" style="width:50px">STT</th>
       <th title="Ngày nhập kho">Ngày về</th>
       <th>Khách hàng</th>

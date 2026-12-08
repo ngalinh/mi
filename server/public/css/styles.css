@@ -681,6 +681,9 @@ tbody tr { transition: background .12s var(--ease); }
 /* Kẻ sọc xen kẽ rất nhạt để mắt bám dòng khi liếc ngang qua nhiều cột.
    Đặt TRƯỚC hover & loại trừ để 2 trạng thái đó luôn đè lên được. */
 tbody tr.main-row.zebra { background: var(--zebra); }
+/* Click vào bất kỳ đâu trên dòng (ngoài control bên trong) xổ/thu gọn sản phẩm -> cursor báo rõ
+   cả dòng bấm được, thay cho nút mũi tên cột riêng đã bỏ. */
+tbody tr.main-row { cursor: pointer; }
 tbody tr.main-row:hover { background: var(--head-tint); }
 tbody tr.main-row.row-excluded { background: var(--bg-soft); }
 tbody tr:last-child td { border-bottom: none; }
@@ -689,17 +692,6 @@ td.center, th.center { text-align: center; }
 .cust a { color: var(--text); font-weight: 700; }
 .cust a:hover { color: var(--primary); }
 tbody tr.main-row td:last-child { white-space: nowrap; }
-
-/* expand button */
-.expand-btn {
-  background: none; border: none; cursor: pointer;
-  color: var(--muted); transition: transform .18s var(--ease), color .15s var(--ease), background .15s var(--ease);
-  width: 28px; height: 28px; border-radius: 9px;
-  display: inline-flex; align-items: center; justify-content: center;
-}
-.expand-btn .icon { width: 18px; height: 18px; vertical-align: middle; }
-.expand-btn:hover { background: var(--bg); color: var(--text); }
-.expand-btn.open { transform: rotate(90deg); color: var(--primary); }
 
 /* status select inline */
 .status-sel {
