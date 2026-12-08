@@ -153,7 +153,11 @@
             <div class="mode-row">
               <div class="mode-info">
                 <div class="mode-title">Tự động báo hàng</div>
-                <div class="mode-desc">Bot tự gửi báo hàng cho đơn "Chưa báo". Nếu đặt <strong>giờ gửi cố định</strong> bên dưới, bot gom cả ngày và chỉ gửi khi tới giờ (không gửi ngay lúc hàng về).</div>
+                <div class="mode-desc">Bot tự gửi báo hàng cho đơn "Chưa báo".</div>
+                <details class="mode-more">
+                  <summary>Chi tiết cách hoạt động</summary>
+                  <div class="mode-more-body">Nếu đặt <strong>giờ gửi cố định</strong> bên dưới, bot gom cả ngày và chỉ gửi khi tới giờ (không gửi ngay lúc hàng về).</div>
+                </details>
                 <div class="mode-detail" id="autoDetail"></div>
               </div>
               <button class="switch" id="autoBadge" role="switch" aria-checked="false" title="Bật/tắt tự động báo hàng">
@@ -223,10 +227,13 @@
             <div class="mode-row">
               <div class="mode-info">
                 <div class="mode-title">Tự tạo mã QR chuyển khoản sau khi báo hàng 🧪 (đang thử nghiệm)</div>
-                <div class="mode-desc">Nội dung báo hàng còn khoản cần thu (dòng "Còn lại"/"Công nợ hàng đã về VN" dưới ngưỡng) thì bot tự mở modal "Tạo mã QR chuyển khoản" trên zalo.basso.vn, chọn đúng <strong>Tài khoản nhận</strong> (tra theo tài khoản Zalo + loại khách ở bảng bên dưới) và điền đúng <strong>Số tiền</strong> rồi gửi.</div>
+                <div class="mode-desc">Bot tự tạo &amp; gửi mã QR chuyển khoản sau khi báo hàng, nếu nội dung còn khoản cần thu dưới ngưỡng.</div>
                 <details class="mode-more">
                   <summary>Chi tiết cách hoạt động</summary>
                   <div class="mode-more-body">
+                    Nội dung có dòng "Còn lại"/"Công nợ hàng đã về VN" dưới ngưỡng thì bot tự mở modal
+                    "Tạo mã QR chuyển khoản" trên zalo.basso.vn, chọn đúng <strong>Tài khoản nhận</strong>
+                    (tra theo tài khoản Zalo + loại khách ở bảng bên dưới) và điền đúng <strong>Số tiền</strong> rồi gửi.<br>
                     ⚠️ Selector mở modal + chọn 2 dropdown ("Nhóm khách", "Tài khoản nhận") <strong>chưa chạy thử trên giao diện thật</strong> — nên test bằng tab <strong>Test QR</strong> (mục "Gửi thử THẬT") trước khi bật ở đây cho luồng báo hàng thật.<br>
                     Khai báo đủ <strong>Bảng tra Tài khoản ngân hàng</strong> ngay bên dưới trước khi bật, không thì mọi lượt gửi đều bị bỏ qua bước QR (không gửi sai).<br>
                     Không khớp mapping hoặc lỗi bước QR không làm hỏng tin báo hàng đã gửi thành công — chỉ bỏ qua riêng bước tạo QR.
@@ -242,27 +249,31 @@
             <div class="mode-row">
               <div class="mode-info" style="width:100%;">
                 <div class="mode-title">Bảng tra Tài khoản ngân hàng</div>
-                <div class="mode-desc">
-                  Mỗi dòng: 1 tài khoản Zalo + 1 "Nhóm khách" tra ra 1 "Tài khoản nhận" (gõ đúng
-                  nguyên văn tài khoản nhận như trong dropdown của modal). Chọn <strong>"Tất cả các
-                  khách"</strong> ở ô Nhóm khách để áp dụng chung 1 tài khoản nhận cho MỌI loại khách
-                  của tài khoản Zalo đó, khỏi phải thêm riêng từng dòng Khách Lẻ/CTV/Sỉ vừa.
-                </div>
-                <table style="width:100%; border-collapse:collapse; margin:10px 0;">
-                  <thead>
-                    <tr>
-                      <th style="text-align:left; padding:6px 8px; font-size:13px; color:var(--muted);">Tài khoản Zalo</th>
-                      <th style="text-align:left; padding:6px 8px; font-size:13px; color:var(--muted);">Nhóm khách</th>
-                      <th style="text-align:left; padding:6px 8px; font-size:13px; color:var(--muted);">Tài khoản nhận</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody id="qrBankMapRows"></tbody>
-                </table>
-                <button class="btn small secondary" id="qrBankMapAddRow">+ Thêm dòng</button>
-                <button class="btn small secondary" id="qrBankMapAddGroupRows" title="Thêm 1 dòng cho mỗi loại khách Basso đã xác nhận qua API (Khách Lẻ/CTV/Sỉ vừa) — chỉ cần điền Tài khoản Zalo + Tài khoản nhận cho từng dòng">+ Thêm dòng theo loại khách</button>
-                <button class="btn accent" id="qrBankMapSaveBtn">Lưu bảng</button>
-                <div class="mode-detail" id="qrBankMapResult" style="margin-top:10px;"></div>
+                <div class="mode-desc">Tra Tài khoản Zalo + Nhóm khách ra Tài khoản nhận để bot gửi QR đúng người.</div>
+                <details class="mode-more">
+                  <summary>Mở bảng cấu hình</summary>
+                  <div class="mode-more-body" style="max-width:none;">
+                    Mỗi dòng: 1 tài khoản Zalo + 1 "Nhóm khách" tra ra 1 "Tài khoản nhận" (gõ đúng
+                    nguyên văn tài khoản nhận như trong dropdown của modal). Chọn <strong>"Tất cả các
+                    khách"</strong> ở ô Nhóm khách để áp dụng chung 1 tài khoản nhận cho MỌI loại khách
+                    của tài khoản Zalo đó, khỏi phải thêm riêng từng dòng Khách Lẻ/CTV/Sỉ vừa.
+                    <table style="width:100%; border-collapse:collapse; margin:10px 0;">
+                      <thead>
+                        <tr>
+                          <th style="text-align:left; padding:6px 8px; font-size:13px; color:var(--muted);">Tài khoản Zalo</th>
+                          <th style="text-align:left; padding:6px 8px; font-size:13px; color:var(--muted);">Nhóm khách</th>
+                          <th style="text-align:left; padding:6px 8px; font-size:13px; color:var(--muted);">Tài khoản nhận</th>
+                          <th></th>
+                        </tr>
+                      </thead>
+                      <tbody id="qrBankMapRows"></tbody>
+                    </table>
+                    <button class="btn small secondary" id="qrBankMapAddRow">+ Thêm dòng</button>
+                    <button class="btn small secondary" id="qrBankMapAddGroupRows" title="Thêm 1 dòng cho mỗi loại khách Basso đã xác nhận qua API (Khách Lẻ/CTV/Sỉ vừa) — chỉ cần điền Tài khoản Zalo + Tài khoản nhận cho từng dòng">+ Thêm dòng theo loại khách</button>
+                    <button class="btn accent" id="qrBankMapSaveBtn">Lưu bảng</button>
+                    <div class="mode-detail" id="qrBankMapResult" style="margin-top:10px;"></div>
+                  </div>
+                </details>
               </div>
             </div>
           </div>
