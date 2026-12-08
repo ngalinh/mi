@@ -1392,18 +1392,36 @@
     qrBankBusy = busy;
     $('qrBankMapSaveBtn').disabled = busy || !qrBankLoaded;
     $('qrBankMapAddRow').disabled = busy || !qrBankLoaded;
-    $('qrBankMapRows').querySelectorAll('input, button').forEach(el => { el.disabled = busy; });
+    $('qrBankMapRows').querySelectorAll('input, select, button').forEach(el => { el.disabled = busy; });
   }
+  // Nhóm khách THẬT lấy từ Basso API (xem bassoApi.normalizeOrder -> customerGroup) — danh sách
+  // đã thấy qua /api/basso/debug-list. "Tất cả các khách" là giá trị ĐẶC BIỆT (không phải nhóm
+  // khách thật của Basso): chọn dòng này để 1 tài khoản Zalo áp dụng CHUNG 1 tài khoản nhận cho
+  // MỌI loại khách, khỏi phải thêm riêng từng dòng Khách Lẻ/CTV/Sỉ vừa (xem salework.js: khi không
+  // khớp đúng nhóm khách của đơn, tra tiếp dòng "Tất cả các khách" của account đó).
+  const QR_NHOM_KHACH_OPTIONS = ['Khách Lẻ', 'CTV', 'Sỉ vừa', 'Tất cả các khách'];
+
   function addBankRow(row = {}) {
     const tr = document.createElement('tr');
     for (const [key, label] of [['account', 'Tên tài khoản Zalo trong Basso'], ['nhomKhach', 'Nhóm khách'], ['bankAccount', 'Tài khoản nhận']]) {
       const td = document.createElement('td');
-      const input = document.createElement('input');
+      let input;
+      if (key === 'nhomKhach') {
+        input = document.createElement('select');
+        // Giữ lại giá trị cũ đã lưu dù không nằm trong danh sách biết trước (Basso có thể còn
+        // nhóm khách khác chưa gặp) -> không mất dữ liệu khi mở lại trang.
+        const options = row[key] && !QR_NHOM_KHACH_OPTIONS.includes(row[key])
+          ? [row[key], ...QR_NHOM_KHACH_OPTIONS] : QR_NHOM_KHACH_OPTIONS;
+        input.innerHTML = '<option value="">— Chọn nhóm khách —</option>'
+          + options.map(opt => `<option value="${App.esc(opt)}">${App.esc(opt)}</option>`).join('');
+      } else {
+        input = document.createElement('input');
+      }
       input.className = 'note-input';
       input.style.width = '100%';
       input.dataset.field = key;
       input.setAttribute('aria-label', label);
-      input.placeholder = label;
+      if (input.tagName === 'INPUT') input.placeholder = label;
       input.value = row[key] || '';
       td.appendChild(input);
       tr.appendChild(td);
@@ -1441,7 +1459,7 @@
       if (!qrBankLoaded || qrBankBusy) return;
       const out = $('qrBankMapResult');
       const rows = Array.from($('qrBankMapRows').children, tr => Object.fromEntries(
-        Array.from(tr.querySelectorAll('input'), input => [input.dataset.field, input.value.trim()])
+        Array.from(tr.querySelectorAll('input, select'), input => [input.dataset.field, input.value.trim()])
       ));
       const seen = new Set();
       for (const [index, row] of rows.entries()) {

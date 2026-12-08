@@ -1020,7 +1020,10 @@ async function sendQrPayment(page, { account, amount, nhomKhach: knownNhomKhach,
         return stable;
       }).catch(() => {});
     }
-    const bankAccount = bankMapStore.asMap()?.[account]?.[nhomKhach];
+    // Không khớp đúng nhóm khách của đơn -> tra tiếp dòng đặc biệt "Tất cả các khách" của
+    // account đó (UI Cài đặt -> Chế độ cho chọn dòng này để áp dụng chung cho mọi loại khách).
+    const accountMap = bankMapStore.asMap()?.[account];
+    const bankAccount = accountMap?.[nhomKhach] || accountMap?.['Tất cả các khách'];
     if (!bankAccount) {
       await shot(page, 'qr-02-khong-co-mapping');
       await dialog.locator('button:has-text("Hủy"), button:has-text("Huỷ"), button[aria-label="close"], .v-dialog :text-is("×")').first().click({ timeout: 3000 }).catch(() => {});
