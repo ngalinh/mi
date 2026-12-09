@@ -1397,7 +1397,7 @@
   }
   // Nhóm khách THẬT lấy từ Basso API (xem bassoApi.normalizeOrder -> customerGroup) — danh sách
   // đã thấy qua /api/basso/debug-list.
-  const QR_KNOWN_CUSTOMER_GROUPS = ['Khách Lẻ', 'CTV', 'Sỉ vừa'];
+  const QR_KNOWN_CUSTOMER_GROUPS = ['Khách Lẻ', 'CTV', 'Sỉ nhỏ', 'Sỉ vừa'];
   // "Tất cả các khách" là giá trị ĐẶC BIỆT (không phải nhóm khách thật của Basso): chọn dòng này
   // để 1 tài khoản Zalo áp dụng CHUNG 1 tài khoản nhận cho MỌI loại khách, khỏi phải thêm riêng
   // từng dòng (xem salework.js: khi không khớp đúng nhóm khách của đơn, tra tiếp dòng này).
