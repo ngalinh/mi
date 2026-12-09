@@ -59,12 +59,16 @@ function set(rows) {
   return next;
 }
 
-/** Map lồng {account:{nhomKhach:bankAccount}} để tra cứu lúc gửi (xem salework.js). */
+/** Map lồng {account:{nhomKhach:bankAccount}} để tra cứu lúc gửi (xem salework.js). Mỗi dòng có
+ * thể gán CHO NHIỀU nhóm khách (UI lưu nhomKhach dạng "CTV, Sỉ nhỏ") -> tách ra, mỗi nhóm thành
+ * 1 key riêng trong map, cùng trỏ về bankAccount của dòng đó. */
 function asMap() {
   const map = {};
   for (const r of get()) {
     if (!map[r.account]) map[r.account] = {};
-    map[r.account][r.nhomKhach] = r.bankAccount;
+    for (const nhomKhach of r.nhomKhach.split(',').map((s) => s.trim()).filter(Boolean)) {
+      map[r.account][nhomKhach] = r.bankAccount;
+    }
   }
   return map;
 }

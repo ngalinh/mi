@@ -1403,29 +1403,71 @@
   // từng dòng (xem salework.js: khi không khớp đúng nhóm khách của đơn, tra tiếp dòng này).
   const QR_NHOM_KHACH_OPTIONS = [...QR_KNOWN_CUSTOMER_GROUPS, 'Tất cả các khách'];
 
+  // Tách chuỗi "CTV, Sỉ nhỏ" (lưu trong hidden input) thành mảng nhóm khách, bỏ khoảng trắng/rỗng.
+  function splitNhomKhach(v) { return v ? String(v).split(',').map(s => s.trim()).filter(Boolean) : []; }
+
+  // Ô "Nhóm khách": dropdown checkbox chọn NHIỀU (1 dòng áp dụng cho nhiều nhóm khách cùng 1 tài
+  // khoản nhận), giống kiểu .ms ở bộ lọc NV trang Danh bạ — không phải <select multiple> để dễ
+  // dùng + đồng bộ giao diện toàn hệ. "Tất cả các khách" là lựa chọn ĐẶC BIỆT (loại trừ các nhóm
+  // khác): tick nó thì bỏ hết nhóm khác, tick nhóm khác thì tự bỏ nó.
+  function buildNhomKhachMs(savedValue, label) {
+    const selected = splitNhomKhach(savedValue);
+    // Giữ lại giá trị cũ đã lưu dù không nằm trong danh sách biết trước (Basso có thể còn nhóm
+    // khách khác chưa gặp) -> không mất dữ liệu khi mở lại trang.
+    const extra = selected.filter(v => !QR_NHOM_KHACH_OPTIONS.includes(v));
+    const options = [...extra, ...QR_NHOM_KHACH_OPTIONS];
+
+    const wrap = document.createElement('div');
+    wrap.className = 'ms';
+    wrap.innerHTML = `<button type="button" class="note-input ms-toggle" aria-haspopup="true" aria-expanded="false" aria-label="${App.esc(label)}">
+        <span class="ms-label"></span>
+        <svg class="ms-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div class="ms-panel" hidden></div>`;
+    const panel = wrap.querySelector('.ms-panel');
+    const hidden = document.createElement('input');
+    hidden.type = 'hidden';
+    hidden.dataset.field = 'nhomKhach';
+    wrap.appendChild(hidden);
+
+    panel.innerHTML = options.map(opt => {
+      const on = selected.includes(opt) ? ' checked' : '';
+      return `<label class="ms-opt${opt === 'Tất cả các khách' ? ' all' : ''}"><input type="checkbox" value="${App.esc(opt)}"${on}/><span>${App.esc(opt)}</span></label>`;
+    }).join('');
+    syncNhomKhachMs(wrap, options);
+    return wrap;
+  }
+  // Đọc lại checkbox đang tick trong panel -> cập nhật nhãn hiện + hidden input (nguồn giá trị
+  // thật khi lưu). Giữ đúng THỨ TỰ của `options` để 2 dòng chọn cùng bộ nhóm khách (bất kể bấm
+  // theo thứ tự nào) ra cùng 1 chuỗi -> không bị tính nhầm là khác nhau khi so trùng lúc lưu.
+  function syncNhomKhachMs(wrap, options) {
+    const checked = options.filter(opt => wrap.querySelector(`.ms-panel input[value="${CSS.escape(opt)}"]`)?.checked);
+    wrap.querySelector('.ms-label').textContent = checked.length ? checked.join(', ') : '— Chọn nhóm khách —';
+    wrap.querySelector('input[type="hidden"]').value = checked.join(', ');
+  }
+  function closeNhomKhachMs(wrap) {
+    wrap.classList.remove('open');
+    const panel = wrap.querySelector('.ms-panel');
+    panel.hidden = true;
+    wrap.querySelector('.ms-toggle').setAttribute('aria-expanded', 'false');
+  }
+
   function addBankRow(row = {}) {
     const tr = document.createElement('tr');
     for (const [key, label] of [['account', 'Tên tài khoản Zalo trong Basso'], ['nhomKhach', 'Nhóm khách'], ['bankAccount', 'Tài khoản nhận']]) {
       const td = document.createElement('td');
-      let input;
       if (key === 'nhomKhach') {
-        input = document.createElement('select');
-        // Giữ lại giá trị cũ đã lưu dù không nằm trong danh sách biết trước (Basso có thể còn
-        // nhóm khách khác chưa gặp) -> không mất dữ liệu khi mở lại trang.
-        const options = row[key] && !QR_NHOM_KHACH_OPTIONS.includes(row[key])
-          ? [row[key], ...QR_NHOM_KHACH_OPTIONS] : QR_NHOM_KHACH_OPTIONS;
-        input.innerHTML = '<option value="">— Chọn nhóm khách —</option>'
-          + options.map(opt => `<option value="${App.esc(opt)}">${App.esc(opt)}</option>`).join('');
+        td.appendChild(buildNhomKhachMs(row[key] || '', label));
       } else {
-        input = document.createElement('input');
+        const input = document.createElement('input');
+        input.className = 'note-input';
+        input.style.width = '100%';
+        input.dataset.field = key;
+        input.setAttribute('aria-label', label);
+        input.placeholder = label;
+        input.value = row[key] || '';
+        td.appendChild(input);
       }
-      input.className = 'note-input';
-      input.style.width = '100%';
-      input.dataset.field = key;
-      input.setAttribute('aria-label', label);
-      if (input.tagName === 'INPUT') input.placeholder = label;
-      input.value = row[key] || '';
-      td.appendChild(input);
       tr.appendChild(td);
     }
     const td = document.createElement('td');
@@ -1462,24 +1504,57 @@
       // Zalo + Tài khoản nhận cho từng dòng thay vì tự gõ/chọn nhóm khách 3 lần.
       QR_KNOWN_CUSTOMER_GROUPS.forEach((nhomKhach) => addBankRow({ nhomKhach }));
     }); }
+    // Mở/đóng panel .ms của ô Nhóm khách — delegate 1 lần ở bảng thay vì gắn riêng từng dòng, vì
+    // dòng được thêm/xoá động (xem addBankRow/loadBankMap re-render toàn bảng).
+    $('qrBankMapRows').addEventListener('click', (e) => {
+      const toggle = e.target.closest('.ms-toggle'); if (!toggle) return;
+      e.stopPropagation();
+      const wrap = toggle.closest('.ms');
+      const willOpen = wrap.querySelector('.ms-panel').hidden;
+      $('qrBankMapRows').querySelectorAll('.ms.open').forEach((w) => { if (w !== wrap) closeNhomKhachMs(w); });
+      wrap.querySelector('.ms-panel').hidden = !willOpen;
+      wrap.classList.toggle('open', willOpen);
+      toggle.setAttribute('aria-expanded', String(willOpen));
+    });
+    // Tick checkbox nhóm khách: "Tất cả các khách" loại trừ các nhóm khác (2 chiều), rồi đồng bộ
+    // lại nhãn hiện + hidden input nguồn giá trị thật khi lưu (xem buildNhomKhachMs).
+    $('qrBankMapRows').addEventListener('change', (e) => {
+      const cb = e.target.closest('.ms-panel input[type="checkbox"]'); if (!cb) return;
+      const wrap = cb.closest('.ms');
+      const panel = wrap.querySelector('.ms-panel');
+      const options = Array.from(panel.querySelectorAll('input[type="checkbox"]'), (i) => i.value);
+      if (cb.value === 'Tất cả các khách' && cb.checked) {
+        panel.querySelectorAll('input[type="checkbox"]').forEach((o) => { if (o !== cb) o.checked = false; });
+      } else if (cb.checked) {
+        const allCb = panel.querySelector('input[value="Tất cả các khách"]');
+        if (allCb) allCb.checked = false;
+      }
+      syncNhomKhachMs(wrap, options);
+    });
+    document.addEventListener('click', (e) => {
+      $('qrBankMapRows').querySelectorAll('.ms.open').forEach((wrap) => { if (!wrap.contains(e.target)) closeNhomKhachMs(wrap); });
+    });
     $('qrBankMapSaveBtn').addEventListener('click', async () => {
       if (!qrBankLoaded || qrBankBusy) return;
       const out = $('qrBankMapResult');
       const rows = Array.from($('qrBankMapRows').children, tr => Object.fromEntries(
-        Array.from(tr.querySelectorAll('input, select'), input => [input.dataset.field, input.value.trim()])
+        Array.from(tr.querySelectorAll('[data-field]'), input => [input.dataset.field, input.value.trim()])
       ));
-      const seen = new Set();
+      const usedByAccount = new Map(); // account -> Set nhóm khách đã gán tài khoản nhận khác
       for (const [index, row] of rows.entries()) {
         if (!row.account || !row.nhomKhach || !row.bankAccount) {
           out.textContent = `Dòng ${index + 1}: cần điền đủ cả 3 ô hoặc xoá dòng.`;
           return;
         }
-        const key = JSON.stringify([row.account, row.nhomKhach]);
-        if (seen.has(key)) {
-          out.textContent = `Dòng ${index + 1}: trùng tài khoản Zalo và nhóm khách. Mỗi cặp chỉ được có một tài khoản nhận.`;
+        const used = usedByAccount.get(row.account) || new Set();
+        const groups = splitNhomKhach(row.nhomKhach);
+        const dup = groups.find((g) => used.has(g));
+        if (dup) {
+          out.textContent = `Dòng ${index + 1}: nhóm khách "${dup}" đã được gán tài khoản nhận khác cho tài khoản Zalo này ở dòng trên. Mỗi nhóm khách chỉ được có một tài khoản nhận.`;
           return;
         }
-        seen.add(key);
+        groups.forEach((g) => used.add(g));
+        usedByAccount.set(row.account, used);
       }
       bankBusy(true);
       out.textContent = 'Đang lưu…';
