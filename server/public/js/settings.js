@@ -1471,12 +1471,27 @@
       tr.appendChild(td);
     }
     const td = document.createElement('td');
+    td.style.whiteSpace = 'nowrap';
+    const up = document.createElement('button');
+    up.type = 'button';
+    up.className = 'btn small secondary';
+    up.textContent = '▲';
+    up.title = 'Di chuyển dòng lên';
+    up.setAttribute('aria-label', 'Di chuyển dòng lên');
+    up.addEventListener('click', () => { const prev = tr.previousElementSibling; if (prev) tr.parentNode.insertBefore(tr, prev); });
+    const down = document.createElement('button');
+    down.type = 'button';
+    down.className = 'btn small secondary';
+    down.textContent = '▼';
+    down.title = 'Di chuyển dòng xuống';
+    down.setAttribute('aria-label', 'Di chuyển dòng xuống');
+    down.addEventListener('click', () => { const next = tr.nextElementSibling; if (next) tr.parentNode.insertBefore(next, tr); });
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'btn small secondary';
     remove.textContent = 'Xoá';
     remove.addEventListener('click', () => tr.remove());
-    td.appendChild(remove);
+    td.append(up, down, remove);
     tr.appendChild(td);
     $('qrBankMapRows').appendChild(tr);
   }
