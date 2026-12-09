@@ -1472,26 +1472,21 @@
     }
     const td = document.createElement('td');
     td.style.whiteSpace = 'nowrap';
-    const up = document.createElement('button');
-    up.type = 'button';
-    up.className = 'btn small secondary';
-    up.textContent = '▲';
-    up.title = 'Di chuyển dòng lên';
-    up.setAttribute('aria-label', 'Di chuyển dòng lên');
-    up.addEventListener('click', () => { const prev = tr.previousElementSibling; if (prev) tr.parentNode.insertBefore(tr, prev); });
-    const down = document.createElement('button');
-    down.type = 'button';
-    down.className = 'btn small secondary';
-    down.textContent = '▼';
-    down.title = 'Di chuyển dòng xuống';
-    down.setAttribute('aria-label', 'Di chuyển dòng xuống');
-    down.addEventListener('click', () => { const next = tr.nextElementSibling; if (next) tr.parentNode.insertBefore(next, tr); });
+    const handle = document.createElement('button');
+    handle.type = 'button';
+    handle.className = 'btn small secondary drag-handle';
+    handle.textContent = '⠿';
+    handle.title = 'Kéo để đổi vị trí dòng';
+    handle.setAttribute('aria-label', 'Kéo để đổi vị trí dòng');
+    // Chỉ cho KÉO khi bấm giữ đúng nút cầm (handle), tránh kéo nhầm lúc chọn chữ trong ô input
+    // của dòng — xem dragstart/dragover/dragend delegate ở bảng (bankBusy cũng disable nút này).
+    handle.addEventListener('mousedown', () => { tr.draggable = true; });
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'btn small secondary';
     remove.textContent = 'Xoá';
     remove.addEventListener('click', () => tr.remove());
-    td.append(up, down, remove);
+    td.append(handle, remove);
     tr.appendChild(td);
     $('qrBankMapRows').appendChild(tr);
   }
@@ -1519,6 +1514,33 @@
       // Zalo + Tài khoản nhận cho từng dòng thay vì tự gõ/chọn nhóm khách 3 lần.
       QR_KNOWN_CUSTOMER_GROUPS.forEach((nhomKhach) => addBankRow({ nhomKhach }));
     }); }
+    // Kéo-thả đổi vị trí dòng (xem nút .drag-handle trong addBankRow). HTML5 drag-and-drop gốc,
+    // delegate ở bảng vì dòng được thêm/xoá động. `draggable` chỉ bật lúc mousedown vào handle
+    // (xem addBankRow) -> mouseup luôn tắt lại để không kéo nhầm khi bấm/chọn chữ trong ô khác.
+    let qrBankDragRow = null;
+    $('qrBankMapRows').addEventListener('dragstart', (e) => {
+      qrBankDragRow = e.target.closest('tr');
+      if (!qrBankDragRow) return;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', '');
+      qrBankDragRow.classList.add('dragging');
+    });
+    $('qrBankMapRows').addEventListener('dragover', (e) => {
+      if (!qrBankDragRow) return;
+      e.preventDefault();
+      const overRow = e.target.closest('tr');
+      if (!overRow || overRow === qrBankDragRow) return;
+      const rect = overRow.getBoundingClientRect();
+      const before = (e.clientY - rect.top) < rect.height / 2;
+      overRow.parentNode.insertBefore(qrBankDragRow, before ? overRow : overRow.nextSibling);
+    });
+    $('qrBankMapRows').addEventListener('dragend', () => {
+      if (qrBankDragRow) qrBankDragRow.classList.remove('dragging');
+      qrBankDragRow = null;
+    });
+    document.addEventListener('mouseup', () => {
+      $('qrBankMapRows').querySelectorAll('tr[draggable="true"]').forEach((r) => { r.draggable = false; });
+    });
     // Mở/đóng panel .ms của ô Nhóm khách — delegate 1 lần ở bảng thay vì gắn riêng từng dòng, vì
     // dòng được thêm/xoá động (xem addBankRow/loadBankMap re-render toàn bảng).
     $('qrBankMapRows').addEventListener('click', (e) => {
