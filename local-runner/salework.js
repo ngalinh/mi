@@ -968,9 +968,12 @@ async function typeAndSend(page, message, imagePaths = [], onImageSent = null, o
  *        bassoApi.normalizeOrder → customerGroup) — có thì dùng luôn, không đọc DOM.
  * @param {string} [p.forceNhomKhach] - ép "Nhóm khách" (bỏ qua cả p.nhomKhach lẫn đọc DOM) để
  *        test mapping tay; chỉ dùng cho nút "Gửi thử".
+ * @param {string} [p.phone] - SĐT khách (CHÍNH SĐT vừa dùng để tra cứu/mở hội thoại, xem
+ *        searchAndClickConversation) — dự phòng điền ô "Nội dung chuyển khoản" dạng "DT<sdt>"
+ *        khi Basso KHÔNG tự điền đúng dạng này (xem bước điền ngay dưới "Số tiền").
  * @returns {Promise<{sent:boolean, reason:string, amount:number, bankAccount?:string, nhomKhach?:string}>}
  */
-async function sendQrPayment(page, { account, amount, nhomKhach: knownNhomKhach, forceNhomKhach }) {
+async function sendQrPayment(page, { account, amount, nhomKhach: knownNhomKhach, forceNhomKhach, phone }) {
   const QR_DIALOG_TEXT = 'Tạo mã QR chuyển khoản';
   try {
     // button.ic-cyan xác nhận từ DevTools thật (giống pattern "button.ic-violet" = nút đính ảnh
@@ -1046,6 +1049,30 @@ async function sendQrPayment(page, { account, amount, nhomKhach: knownNhomKhach,
     await waitUntil(page, 'ô "Số tiền" đã điền đúng', async () =>
       (await readControlText(soTienControl)).replace(/[^\d]/g, '') === String(amount));
     await shot(page, 'qr-05-da-dien-so-tien');
+
+    // --- "Nội dung chuyển khoản": Basso thường tự điền dạng "DT<sdt>" (vd "DT0764523837") theo
+    // khách đang mở hội thoại. Nếu KHÔNG tự điền đúng dạng này (trống hoặc khác) -> tự điền lại
+    // bằng chính SĐT vừa dùng để tra cứu/mở hội thoại (p.phone), không đọc DOM/đoán khách khác.
+    const phoneDigits = String(phone || '').replace(/\D/g, '');
+    if (phoneDigits) {
+      try {
+        const noiDungControl = fieldControl('Nội dung chuyển khoản')
+          .locator('xpath=descendant-or-self::input[not(@type="hidden")]');
+        await waitUntil(page, 'ô "Nội dung chuyển khoản" sẵn sàng đọc', async () =>
+          await noiDungControl.count() === 1 && await noiDungControl.isVisible());
+        const current = (await readControlText(noiDungControl)).trim();
+        if (!/^DT\d+$/i.test(current)) {
+          const expected = `DT${phoneDigits}`;
+          await noiDungControl.fill(expected);
+          await waitUntil(page, 'ô "Nội dung chuyển khoản" đã điền đúng', async () =>
+            (await readControlText(noiDungControl)).trim() === expected);
+          await shot(page, 'qr-05b-da-dien-noi-dung');
+        }
+      } catch {
+        // Không thấy/không điền được ô này -> bỏ qua, vẫn gửi QR với nội dung Basso đang có
+        // (giống mọi lỗi khác ở bước QR: không làm fail tin báo hàng đã gửi thành công).
+      }
+    }
 
     // --- Bấm "Gửi QR" ---
     const sendBtn = dialog.locator('button:has-text("Gửi QR")').first();
@@ -1159,7 +1186,7 @@ async function sendBaoHang({ profile = 'default', account, keyword, name, messag
         if (qr.send) {
           // forceNhomKhach CHỈ áp dụng khi forceQr (nút "Gửi thử") — không ảnh hưởng luồng báo hàng thật.
           // nhomKhach (API thật) thì luôn truyền xuống, kể cả luồng báo hàng thật.
-          qrPayment = await sendQrPayment(page, { account: resolvedAccount, amount: qr.amount, nhomKhach, forceNhomKhach: forceQr ? forceNhomKhach : undefined });
+          qrPayment = await sendQrPayment(page, { account: resolvedAccount, amount: qr.amount, nhomKhach, forceNhomKhach: forceQr ? forceNhomKhach : undefined, phone: keyword });
           if (!qrPayment.sent) console.warn(`[zalo] QR chuyển khoản bỏ qua: ${qrPayment.reason}`);
         } else {
           qrPayment = { sent: false, reason: qr.reason, amount: qr.amount };
