@@ -1148,7 +1148,14 @@ async function sendBaoHang({ profile = 'default', account, keyword, name, messag
       // Đọc lại mỗi lần gửi (không chỉ 1 lần lúc khởi động) -> bật/tắt qua UI Cài đặt -> Chế
       // độ có hiệu lực NGAY, không cần restart runner (xem qrEnabledStore.js).
       if ((qrEnabledStore.get().enabled || forceQr) && message) {
-        const qr = shouldSendQr(message, { maxAmount: config.qrPayment.maxAmount });
+        // Hạn mức số tiền theo loại khách: "Khách Lẻ" gửi QR KHÔNG giới hạn số tiền; các loại
+        // khách sỉ/CTV còn lại (Sỉ nhỏ/Sỉ vừa/Sỉ to/CTV...) vẫn áp mức cũ (QR_PAYMENT_MAX_AMOUNT,
+        // mặc định 5 triệu). Dùng forceNhomKhach khi forceQr (nút "Gửi thử"), giống cách truyền
+        // xuống sendQrPayment ngay dưới — chưa biết nhóm khách (phải đọc DOM trong sendQrPayment)
+        // thì an toàn coi như KHÔNG phải Khách Lẻ, vẫn áp hạn mức.
+        const qrNhomKhach = (forceQr && forceNhomKhach) ? forceNhomKhach : nhomKhach;
+        const maxAmount = qrNhomKhach === 'Khách Lẻ' ? Infinity : config.qrPayment.maxAmount;
+        const qr = shouldSendQr(message, { maxAmount });
         if (qr.send) {
           // forceNhomKhach CHỈ áp dụng khi forceQr (nút "Gửi thử") — không ảnh hưởng luồng báo hàng thật.
           // nhomKhach (API thật) thì luôn truyền xuống, kể cả luồng báo hàng thật.
