@@ -436,7 +436,12 @@ async function sendShippingOne(order, opts = {}) {
       // 2 khoá này). Nhiều dòng khớp (hiếm) -> lấy dòng ĐẦU làm đại diện, đủ cho mục đích hiển thị.
       const first = sync.matches && sync.matches[0];
       if (first) report = updateReport(pending.id, { customerId: first.customerId, dateInventory: first.dateInventory });
+      // Trước đây KHÔNG trace -> matched=0 (không tick được notified_ship) im lặng hoàn toàn,
+      // không cách nào phân biệt "không chạy" với "chạy nhưng không khớp dòng nào" khi soát
+      // send-trace. Ghi matched cả khi =0 để chẩn đoán (lệch định dạng SĐT, thiếu trackingCode...).
+      trace('shipping.sync-ship-status', { phone: syncPhone, code: order.trackingCode, matched: sync.matched });
     } catch (err) {
+      trace('shipping.sync-ship-status', { phone: syncPhone, code: order.trackingCode, error: err.message });
       console.warn(`[shipping-notify] không đồng bộ được notified_ship cho ${order.phone}/${order.trackingCode}: ${err.message}`);
     }
   }
