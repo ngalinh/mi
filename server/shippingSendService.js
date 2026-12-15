@@ -348,7 +348,13 @@ async function sendShippingOne(order, opts = {}) {
   // opts.channel==='zalo') — tôn trọng lựa chọn của người gửi, không tự ý đổi kênh.
   const allowChannelSwitch = resolved.source !== 'explicit' && opts.channel !== 'zalo';
   if (!result.ok && resolved.channel !== 'facebook' && !fallback && result.shouldLookupCustomer) {
-    trace('shipping.owner-lookup-start', { phone: order.phone, error: result.error });
+    // Ghi kèm mã ĐH thực tế trên vận đơn (codes) để chẩn đoán lúc outcome='not-found': rỗng
+    // nghĩa là vận đơn không có mã ĐH nào trên items (không có gì để tra), còn có mã mà vẫn
+    // not-found nghĩa là findCustomerByOrderCode quét không trúng (ngoài cửa sổ orderCodeLookupDays/
+    // MaxRows) — 2 nguyên nhân khác nhau, không log thì không phân biệt được khi xem lại send-trace.
+    const orderItems = Array.isArray(order.items) ? order.items : [];
+    const codes = [...new Set(orderItems.map((it) => it && it.orderCode && String(it.orderCode).trim()).filter(Boolean))];
+    trace('shipping.owner-lookup-start', { phone: order.phone, error: result.error, codes });
     const fb = await once('fallback-customer', () => findFallbackCustomer(order).catch(err => {
       trace('shipping.owner-lookup-failed', { error: err.message });
       return { lookupError: err.message };
@@ -357,6 +363,7 @@ async function sendShippingOne(order, opts = {}) {
     trace('shipping.owner-lookup-result', {
       phone: fb?.phone || null,
       outcome: fb?.lookupError ? 'failed' : !fb?.phone ? 'not-found' : fb.phone === order.phone ? 'same-phone' : 'found',
+      codes,
     });
     if (fb && fb.phone && fb.phone !== order.phone) {
       const fbLink = allowChannelSwitch ? getFbLink(fb.phone) : '';
