@@ -644,7 +644,9 @@ async function updateOrderStatus({ customerId, dateInventory, status, note }) {
  * Đồng bộ trạng thái "Đã báo ship" (notified_ship) về "Hàng về VN" sau khi báo ship THÀNH CÔNG
  * từ Quản lý giao hàng (Pha 1). Vì "Hàng về VN" và "Quản lý giao hàng" là 2 API riêng (không
  * chung id), khớp gián tiếp qua SĐT + mã vận đơn (item.shipCode):
- *   1) Thu hẹp dòng "Đã báo hàng" (notified_arrival) của khách theo SĐT.
+ *   1) Thu hẹp dòng của khách theo SĐT, CHỈ lấy trạng thái 'not_sent'/'notified_arrival' — báo
+ *      ship có thể gửi trước khi NV tick "Đã báo hàng" (xem shippingAutoNotify.js), lọc đúng
+ *      'notified_arrival' thì bỏ sót case này, không bao giờ tick được 'notified_ship'.
  *   2) Soi sản phẩm từng dòng (getArrivedItems) — dòng có item shipCode == mã vận đơn vừa ship.
  *   3) updateOrderStatus dòng khớp -> notified_ship. Không khớp dòng nào -> bỏ qua (best-effort,
  *      KHÔNG chặn báo ship — chỉ để dashboard "Hàng về VN" phản ánh đúng, gửi Zalo vẫn đã xong).
@@ -655,7 +657,8 @@ async function syncShipStatusByCode({ phone, code }) {
   if (!phone || !code) return { matched: 0, matches: [] };
   const codeNorm = String(code).trim();
   if (!codeNorm) return { matched: 0, matches: [] };
-  const { orders } = await getOrders({ q: phone, status: 'notified_arrival', page: 1, pageSize: 20 });
+  const { orders: rawOrders } = await getOrders({ q: phone, status: 'all', page: 1, pageSize: 20 });
+  const orders = (rawOrders || []).filter((o) => o.statusCode === 'not_sent' || o.statusCode === 'notified_arrival');
   let matched = 0;
   const matches = []; // { customerId, dateInventory } của MỌI dòng "Hàng về VN" đã khớp + đổi trạng thái
   for (const o of orders || []) {
