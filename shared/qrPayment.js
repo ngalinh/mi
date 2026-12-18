@@ -34,13 +34,16 @@ function extractRemainingAmount(message) {
  * @param {string} message
  * @param {object} [opts]
  * @param {number} [opts.maxAmount=5000000] - chỉ gửi QR cho khoản DƯỚI mức này
+ * @param {number} [opts.minAmount=10000] - khoản QUÁ NHỎ (<= mức này) không đáng tạo QR -> bỏ qua
  * @returns {{send: boolean, amount: number|null, reason: string}}
  */
 function shouldSendQr(message, opts = {}) {
   const maxAmount = opts.maxAmount || 5000000;
+  const minAmount = opts.minAmount != null ? opts.minAmount : 10000;
   const amount = extractRemainingAmount(message);
   if (amount === null) return { send: false, amount, reason: 'KHONG_THAY_SO_TIEN' };
   if (amount <= 0) return { send: false, amount, reason: 'DA_THANH_TOAN_DU' };
+  if (amount <= minAmount) return { send: false, amount, reason: 'QUA_NHO' };
   if (amount >= maxAmount) return { send: false, amount, reason: 'VUOT_NGUONG' };
   return { send: true, amount, reason: 'OK' };
 }

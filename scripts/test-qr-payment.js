@@ -51,6 +51,24 @@ test('shouldSendQr: đúng mốc ngưỡng (bằng maxAmount) -> không gửi', 
   assert.equal(r.reason, 'VUOT_NGUONG');
 });
 
+test('shouldSendQr: khoản quá nhỏ (<= minAmount, vd 2,500) -> không gửi', () => {
+  const r = shouldSendQr('Còn lại: 2,500');
+  assert.equal(r.send, false);
+  assert.equal(r.reason, 'QUA_NHO');
+  assert.equal(r.amount, 2500);
+});
+
+test('shouldSendQr: đúng mốc ngưỡng tối thiểu (bằng minAmount) -> không gửi', () => {
+  const r = shouldSendQr('Còn lại: 10,000', { minAmount: 10000 });
+  assert.equal(r.send, false);
+  assert.equal(r.reason, 'QUA_NHO');
+});
+
+test('shouldSendQr: trên mốc ngưỡng tối thiểu (vd 125,000) -> gửi', () => {
+  const r = shouldSendQr('Còn lại: 125,000');
+  assert.deepEqual(r, { send: true, amount: 125000, reason: 'OK' });
+});
+
 test('shouldSendQr: không có số tiền -> không gửi', () => {
   const r = shouldSendQr(KHONG_CO_SO_TIEN);
   assert.equal(r.send, false);

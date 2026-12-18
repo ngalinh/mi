@@ -1182,7 +1182,7 @@ async function sendBaoHang({ profile = 'default', account, keyword, name, messag
         // thì an toàn coi như KHÔNG phải Khách Lẻ, vẫn áp hạn mức.
         const qrNhomKhach = (forceQr && forceNhomKhach) ? forceNhomKhach : nhomKhach;
         const maxAmount = qrNhomKhach === 'Khách Lẻ' ? Infinity : config.qrPayment.maxAmount;
-        const qr = shouldSendQr(message, { maxAmount });
+        const qr = shouldSendQr(message, { maxAmount, minAmount: config.qrPayment.minAmount });
         if (qr.send) {
           // forceNhomKhach CHỈ áp dụng khi forceQr (nút "Gửi thử") — không ảnh hưởng luồng báo hàng thật.
           // nhomKhach (API thật) thì luôn truyền xuống, kể cả luồng báo hàng thật.

@@ -56,6 +56,8 @@ module.exports = {
     enabled: String(process.env.QR_PAYMENT_ENABLED || 'false').toLowerCase() === 'true',
     // Chỉ tự gửi QR cho khoản DƯỚI mức này (VND).
     maxAmount: parseInt(process.env.QR_PAYMENT_MAX_AMOUNT || '5000000', 10),
+    // Khoản QUÁ NHỎ (<= mức này) không đáng tạo QR -> bỏ qua (vd "Còn lại: 2,500").
+    minAmount: parseInt(process.env.QR_PAYMENT_MIN_AMOUNT || '10000', 10),
     // JSON: { "<tên account Zalo trong dropdown>": { "<Nhóm khách>": "<Tài khoản nhận>" } }
     // vd: {"Zalo Linh":{"Sỉ vừa":"MB - NL - 311199011"}}
     bankAccountMap: (() => {
