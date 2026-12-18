@@ -7,6 +7,8 @@
  *
  * Mặc định tự lấy đơn ĐẦU TIÊN từ getOrders() để thử. Muốn chỉ định đúng 1 đơn:
  *   node scripts/test-refresh-content-live.js <customerId> <dateInventory>
+ * Muốn chọn khách khác bằng tên/SĐT (giống ô tìm kiếm trên dashboard):
+ *   node scripts/test-refresh-content-live.js --key="0987654321"
  */
 const config = require('../server/config');
 const { getOrders, refreshArrivedVnContent } = require('../server/bassoApi');
@@ -23,13 +25,15 @@ const info = (s) => console.log(`   ${s}`);
     process.exit(1);
   }
 
-  let customerId = process.argv[2] ? Number(process.argv[2]) : null;
-  let dateInventory = process.argv[3] ? Number(process.argv[3]) : null;
+  const keyArg = process.argv.slice(2).find((a) => a.startsWith('--key='));
+  const searchKey = keyArg ? keyArg.slice('--key='.length) : null;
+  let customerId = !searchKey && process.argv[2] ? Number(process.argv[2]) : null;
+  let dateInventory = !searchKey && process.argv[3] ? Number(process.argv[3]) : null;
 
   if (customerId == null || dateInventory == null) {
     let o;
     try {
-      const res = await getOrders({ pageSize: 5 });
+      const res = await getOrders({ pageSize: 5, key: searchKey || undefined });
       o = (res.orders || [])[0];
     } catch (err) {
       bad('getOrders lỗi (không tự lấy được đơn mẫu).');
@@ -37,7 +41,7 @@ const info = (s) => console.log(`   ${s}`);
       info('Gợi ý: kiểm tra BASSO_API_KEY/BASSO_EMAIL/BASSO_PASS/BASSO_API_BASE_URL đúng cho server này chưa.');
       process.exit(2);
     }
-    if (!o) { bad('Không có đơn nào để thử — truyền tay customerId dateInventory.'); process.exit(2); }
+    if (!o) { bad(searchKey ? `Không tìm thấy đơn nào khớp "${searchKey}".` : 'Không có đơn nào để thử — truyền tay customerId dateInventory.'); process.exit(2); }
     customerId = o.customerId;
     dateInventory = o.dateInventory;
     info(`Dùng đơn mẫu: #${o.id} · ${o.customerName} · ${o.phone} · ${o.warehouseDate}`);
