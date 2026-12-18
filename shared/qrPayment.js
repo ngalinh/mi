@@ -3,14 +3,18 @@
 /**
  * Trích số tiền cần thanh toán từ nội dung báo hàng, để tự tạo mã QR chuyển khoản.
  *
- * Nội dung báo hàng chỉ dùng 1 trong 2 mẫu (không trộn lẫn trong cùng 1 đơn):
+ * Nội dung báo hàng dùng 1 trong 3 mẫu (không trộn lẫn trong cùng 1 đơn):
  *   - "Còn lại: 331,003"
  *   - "Công nợ hàng đã về VN: 2,651,135" (khác dòng "Công nợ hàng chưa về VN" — không khớp vì thiếu "đã")
+ *   - "Tổng công nợ (...): 122,500" — CHỈ khi đơn không có 2 dòng trên (không tách đã/chưa về VN),
+ *     đây là dòng DUY NHẤT có số tiền -> dùng tạm, xếp ƯU TIÊN THẤP NHẤT (thử sau cùng) để không
+ *     che mất dòng "Công nợ hàng đã về VN" cụ thể hơn khi đơn có cả 2.
  */
 
 const AMOUNT_PATTERNS = [
   /còn lại\s*:\s*([\d.,]+)/i,
   /công nợ hàng đã về vn\s*:\s*([\d.,]+)/i,
+  /tổng công nợ\s*(?:\([^)]*\))?\s*:\s*([\d.,]+)/i,
 ];
 
 /**

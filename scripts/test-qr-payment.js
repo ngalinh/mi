@@ -19,6 +19,13 @@ const CONG_NO_DUOI_NGUONG = [
   '- Công nợ hàng chưa về VN: 58,077,693',
 ].join('\n');
 
+const TONG_CONG_NO_DON_LE = [
+  'Anh/Chị Anh Tuấn Dương ơi, đơn hàng của mình đã về VN.',
+  'Tổng phí vận chuyển: 125,000',
+  '',
+  '💰 Tổng công nợ (bao gồm đơn chưa về): 122,500',
+].join('\n');
+
 const KHONG_CO_SO_TIEN = 'Dạ shop báo hàng đã về kho, chưa có công nợ gì ạ.';
 
 test('extractRemainingAmount: bắt đúng "Còn lại"', () => {
@@ -31,6 +38,14 @@ test('extractRemainingAmount: bắt đúng "Công nợ hàng đã về VN", khô
 
 test('extractRemainingAmount: không có dòng nào khớp -> null', () => {
   assert.equal(extractRemainingAmount(KHONG_CO_SO_TIEN), null);
+});
+
+test('extractRemainingAmount: chỉ có 1 dòng "Tổng công nợ" (không tách đã/chưa về VN) -> vẫn bắt được', () => {
+  assert.equal(extractRemainingAmount(TONG_CONG_NO_DON_LE), 122500);
+});
+
+test('extractRemainingAmount: có cả "Tổng công nợ" lẫn "Công nợ hàng đã về VN" -> ưu tiên dòng đã về VN', () => {
+  assert.equal(extractRemainingAmount(CONG_NO_DUOI_NGUONG), 2651135);
 });
 
 test('shouldSendQr: dưới ngưỡng 5tr -> gửi', () => {
@@ -67,6 +82,17 @@ test('shouldSendQr: đúng mốc ngưỡng tối thiểu (bằng minAmount) -> k
 test('shouldSendQr: trên mốc ngưỡng tối thiểu (vd 125,000) -> gửi', () => {
   const r = shouldSendQr('Còn lại: 125,000');
   assert.deepEqual(r, { send: true, amount: 125000, reason: 'OK' });
+});
+
+test('shouldSendQr: chỉ có dòng "Tổng công nợ", dưới 5tr -> gửi', () => {
+  const r = shouldSendQr(TONG_CONG_NO_DON_LE);
+  assert.deepEqual(r, { send: true, amount: 122500, reason: 'OK' });
+});
+
+test('shouldSendQr: dòng "Tổng công nợ" từ 5tr trở lên -> không gửi', () => {
+  const r = shouldSendQr(TONG_CONG_NO_DON_LE.replace('122,500', '6,000,000'));
+  assert.equal(r.send, false);
+  assert.equal(r.reason, 'VUOT_NGUONG');
 });
 
 test('shouldSendQr: không có số tiền -> không gửi', () => {
