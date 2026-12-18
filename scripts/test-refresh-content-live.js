@@ -41,6 +41,7 @@ const info = (s) => console.log(`   ${s}`);
     customerId = o.customerId;
     dateInventory = o.dateInventory;
     info(`Dùng đơn mẫu: #${o.id} · ${o.customerName} · ${o.phone} · ${o.warehouseDate}`);
+    info(`  -> customerId=${customerId} dateInventory=${dateInventory} (lưu lại để test lần sau trỏ ĐÚNG đơn này: node scripts/test-refresh-content-live.js ${customerId} ${dateInventory})`);
     info(`ND đang có TRƯỚC khi sinh lại: ${JSON.stringify(o.noiDungBaoHang || '(rỗng)')}`);
   }
 
