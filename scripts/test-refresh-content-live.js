@@ -1,0 +1,52 @@
+'use strict';
+/**
+ * Test THẬT (có GHI dữ liệu bên Basso — khác test-basso.js chỉ đọc) cho API mới
+ * refreshArrivedVnContent, trên môi trường Basso trỏ bởi .env (vd server test
+ * https://basso.itbee-gitlab.com/) — KHÔNG chạy trên production khi chưa chắc kết quả.
+ * Chạy: node scripts/test-refresh-content-live.js
+ *
+ * Mặc định tự lấy đơn ĐẦU TIÊN từ getOrders() để thử. Muốn chỉ định đúng 1 đơn:
+ *   node scripts/test-refresh-content-live.js <customerId> <dateInventory>
+ */
+const config = require('../server/config');
+const { getOrders, refreshArrivedVnContent } = require('../server/bassoApi');
+
+const ok = (s) => console.log(`✅ ${s}`);
+const bad = (s) => console.log(`❌ ${s}`);
+const info = (s) => console.log(`   ${s}`);
+
+(async () => {
+  console.log('=== Test THẬT refreshArrivedVnContent (có ghi dữ liệu Basso) ===\n');
+  console.log(`BASSO_API_BASE_URL = ${config.basso.baseUrl || '(trống)'}`);
+  if (config.basso.useMock) {
+    bad('Đang ở chế độ MOCK — điền BASSO_API_BASE_URL trong .env trỏ đúng server test rồi chạy lại.');
+    process.exit(1);
+  }
+
+  let customerId = process.argv[2] ? Number(process.argv[2]) : null;
+  let dateInventory = process.argv[3] ? Number(process.argv[3]) : null;
+
+  if (customerId == null || dateInventory == null) {
+    const res = await getOrders({ pageSize: 5 });
+    const o = (res.orders || [])[0];
+    if (!o) { bad('Không có đơn nào để thử — truyền tay customerId dateInventory.'); process.exit(2); }
+    customerId = o.customerId;
+    dateInventory = o.dateInventory;
+    info(`Dùng đơn mẫu: #${o.id} · ${o.customerName} · ${o.phone} · ${o.warehouseDate}`);
+    info(`ND đang có TRƯỚC khi sinh lại: ${JSON.stringify(o.noiDungBaoHang || '(rỗng)')}`);
+  }
+
+  try {
+    const t0 = Date.now();
+    const r = await refreshArrivedVnContent({ customerId, dateInventory });
+    ok(`refreshArrivedVnContent OK (${Date.now() - t0}ms)`);
+    info(`content mới: ${JSON.stringify(r.content)}`);
+    info(`content_ship (không đổi bởi action này): ${JSON.stringify(r.contentShip)}`);
+  } catch (err) {
+    bad('refreshArrivedVnContent lỗi.');
+    info('Lỗi gốc: ' + String(err && err.message || err));
+    process.exit(3);
+  }
+
+  console.log('\n🎉 Gọi thành công — so lại nội dung trên trang basso.vn (hoặc server test) để chắc khớp.');
+})();
