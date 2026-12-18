@@ -4,7 +4,7 @@ const sendTrace = require('../shared/sendTrace');
 const { canTryNextAccount, sendFacebookWithFallback } = require('./accountFallback');
 const { once, pendingReport, withBrowserBatch, accountQueue } = require('./accountQueue');
 const config = require('./config');
-const { getOrders, updateOrderStatus, getArrivedItems, getOrderContent } = require('./bassoApi');
+const { getOrders, updateOrderStatus, getArrivedItems, getOrderContent, refreshArrivedVnContent } = require('./bassoApi');
 const { sendBaoHang, sendBaoHangFb } = require('./playwrightProxy');
 const { buildBaoHangMessage, buildBaoShipMessage } = require('../shared/messageTemplate');
 const { addReport, updateReport, getAutoRecord, recordAutoNotified, autoKey, autoKeyShip, getFbLink, getZaloName, getContactReportTarget } = require('./db');
@@ -291,11 +291,19 @@ async function notifyOne(order, opts = {}) {
     if (order.customerId == null || order.dateInventory == null) {
       throw new Error('Không đủ khóa đơn để lấy nội dung mới từ Basso. Hãy tải lại Dashboard.');
     }
-    const fresh = await getOrderContent({ customerId: order.customerId,
-      dateInventory: order.dateInventory, phone: order.phone, fresh: true });
-    const next = fresh && fresh.found && (kind === 'ship' ? fresh.noiDungBaoShip : fresh.noiDungBaoHang);
+    // Báo hàng: luôn YÊU CẦU Basso sinh lại ND (phản ánh đúng công nợ/SP mới nhất) ngay trước khi
+    // gửi, thay vì chỉ đọc bản đang lưu — tránh gửi nhầm công nợ cũ khi khách vừa lên thêm đơn.
+    // FAIL-CLOSED: refreshArrivedVnContent lỗi (Basso không có dữ liệu / mạng lỗi) -> throw thẳng,
+    // KHÔNG rơi về đọc bản cũ qua getOrderContent (theo yêu cầu: dừng gửi hẳn khi refresh lỗi).
+    // Báo ship vẫn đọc content_ship như cũ — Basso không sinh lại field này qua action trên.
+    const next = kind === 'hang'
+      ? (await refreshArrivedVnContent({ customerId: order.customerId, dateInventory: order.dateInventory })).content
+      : (await getOrderContent({ customerId: order.customerId,
+          dateInventory: order.dateInventory, phone: order.phone, fresh: true })).noiDungBaoShip;
     if (!next || !String(next).trim()) {
-      throw new Error('Basso chưa có nội dung mới cho đúng đơn này; chưa gửi tin.');
+      throw new Error(kind === 'hang'
+        ? 'Basso chưa sinh được nội dung mới cho đúng đơn này; chưa gửi tin.'
+        : 'Basso chưa có nội dung mới cho đúng đơn này; chưa gửi tin.');
     }
     const value = String(next).trim();
     trace('notify.fresh-content', sendTrace.messageMeta(value));

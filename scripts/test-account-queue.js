@@ -54,7 +54,9 @@ function harness(outcome = () => null, delay = async () => {}, options = {}) {
     './accountQueue': queue, './notificationHold': hold, './playwrightProxy': proxy,
     './lock': { withLock }, './db': db, './config': { basso: options.bassoConfig || {}, notify: {} },
     './accountResolver': { resolveForOrder, isRetryableAccountError: e => /^(?:KHONG_THAY_HOI_THOAI|SAI_LOAI_HOI_THOAI):/.test(e || '') },
-    './bassoApi': { getOrderContent: async ({ customerId }) => ({ found: true, noiDungBaoHang: 'arrival ' + customerId, noiDungBaoShip: 'ship ' + customerId }), getArrivedItems: async () => ({ items: [] }), getTabUsers: async () => ({ tabUsers: [] }),
+    './bassoApi': { getOrderContent: async ({ customerId }) => ({ found: true, noiDungBaoHang: 'arrival ' + customerId, noiDungBaoShip: 'ship ' + customerId }),
+      refreshArrivedVnContent: async ({ customerId }) => ({ content: 'arrival ' + customerId, contentShip: 'ship ' + customerId }),
+      getArrivedItems: async () => ({ items: [] }), getTabUsers: async () => ({ tabUsers: [] }),
       findCustomerByOrderCode: async () => null, syncShipStatusByCode: async () => ({}) },
     '../shared/messageTemplate': { buildBaoHangMessage: o => 'arrival ' + o.id, buildBaoShipMessage: o => 'ship ' + o.id },
   };
@@ -79,6 +81,9 @@ for (const kind of ['hang', 'ship']) {
       async () => { version++; }, { basso: { getOrderContent: async () => {
         reads++;
         return { found: true, noiDungBaoHang: `debt ${version}`, noiDungBaoShip: `debt ${version}` };
+      }, refreshArrivedVnContent: async () => {
+        reads++;
+        return { content: `debt ${version}`, contentShip: `debt ${version}` };
       } } });
     await h.notify.notifyOrders([1, 2].map(id => ({ id, phone: String(id), noiDungBaoHang: 'old debt' })), { kind });
     const sends = h.requests.filter(r => r.path.endsWith('/send'));
@@ -92,6 +97,9 @@ for (const kind of ['hang', 'ship']) {
       const h = harness(() => null, async () => {}, { basso: { getOrderContent: async () => {
         if (state === 'error') throw Error('Basso timeout');
         return { found: state !== 'missing', noiDungBaoHang: '', noiDungBaoShip: '' };
+      }, refreshArrivedVnContent: async () => {
+        if (state === 'error') throw Error('Basso timeout');
+        return { content: '', contentShip: '' };
       } } });
       const r = await h.notify.notifyOrders([{ id: 1, phone: '1', noiDungBaoHang: 'old debt', noiDungBaoShip: 'old debt' }], { kind });
       assert.equal(r.failed, 1);

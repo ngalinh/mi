@@ -626,6 +626,27 @@ async function debugRawRows({ q, from, to, status, limit = 5 } = {}) {
 }
 
 /**
+ * Yêu cầu Basso tính lại `content` (ND báo hàng) từ dữ liệu live (công nợ/SP về) cho đúng 1 dòng,
+ * rồi lưu + trả về bản mới nhất — dùng khi gửi tin, để không gửi nhầm nội dung/công nợ cũ.
+ * KHÔNG sửa `content_ship` (Basso không cập nhật field này qua action này — xem tài liệu Partner API).
+ * Basso trả success:false khi không còn dữ liệu hàng về cho cặp này -> apiFetch tự throw, hàm này
+ * KHÔNG tự rơi về nội dung cũ (fail-closed: dừng gửi khi không sinh lại được, theo yêu cầu).
+ * @param {{customerId:number, dateInventory:number}} p
+ * @returns {Promise<{content:string, contentShip:string}>}
+ */
+async function refreshArrivedVnContent({ customerId, dateInventory }) {
+  if (config.basso.useMock) {
+    const row = loadMock().find((r) =>
+      String(r.customer_id) === String(customerId) && String(r.date_inventory) === String(dateInventory));
+    return { content: (row && row.content) || '', contentShip: (row && row.content_ship) || '' };
+  }
+  const data = await apiFetch('/partner/refreshArrivedVnContent', {
+    query: { customer_id: customerId, date_inventory: dateInventory },
+  });
+  return { content: (data && data.content) || '', contentShip: (data && data.content_ship) || '' };
+}
+
+/**
  * Cập nhật trạng thái + note 1 dòng hàng về (key = customer_id + date_inventory).
  * @param {{customerId:number, dateInventory:number, status:string, note?:string}} p
  */
@@ -828,7 +849,7 @@ async function fetchAllOrders(filters = {}) {
   return all;
 }
 
-module.exports = { getOrders, getAllOrders, getStatusCounts, getTabUsers, fetchAllOrders, getArrivedItems, getOrderContent, updateOrderStatus, syncShipStatusByCode, findCustomerByOrderCode, invalidateOrdersCache, debugRawRows, normalizeOrder, normalizeItem, STATUS_LABELS,
+module.exports = { getOrders, getAllOrders, getStatusCounts, getTabUsers, fetchAllOrders, getArrivedItems, getOrderContent, updateOrderStatus, refreshArrivedVnContent, syncShipStatusByCode, findCustomerByOrderCode, invalidateOrdersCache, debugRawRows, normalizeOrder, normalizeItem, STATUS_LABELS,
   // Dùng chung cho module khác (vd shippingApi.js) — gọi Partner API có sẵn xác thực
   // (X-Partner-Api-Key + Bearer, tự login/refresh token, retry 401, timeout). Trả về json.data.
   partnerApiFetch: apiFetch };
