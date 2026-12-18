@@ -27,8 +27,16 @@ const info = (s) => console.log(`   ${s}`);
   let dateInventory = process.argv[3] ? Number(process.argv[3]) : null;
 
   if (customerId == null || dateInventory == null) {
-    const res = await getOrders({ pageSize: 5 });
-    const o = (res.orders || [])[0];
+    let o;
+    try {
+      const res = await getOrders({ pageSize: 5 });
+      o = (res.orders || [])[0];
+    } catch (err) {
+      bad('getOrders lỗi (không tự lấy được đơn mẫu).');
+      info('Lỗi gốc: ' + String(err && err.message || err));
+      info('Gợi ý: kiểm tra BASSO_API_KEY/BASSO_EMAIL/BASSO_PASS/BASSO_API_BASE_URL đúng cho server này chưa.');
+      process.exit(2);
+    }
     if (!o) { bad('Không có đơn nào để thử — truyền tay customerId dateInventory.'); process.exit(2); }
     customerId = o.customerId;
     dateInventory = o.dateInventory;
