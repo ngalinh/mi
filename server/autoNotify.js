@@ -414,13 +414,13 @@ function localDayKey(value) {
  * Quyết định 1 đơn có được TỰ ĐỘNG gửi không, và nếu KHÔNG thì vì lý do gì. DÙNG CHUNG cho lượt
  * gửi thật (runAutoNotify) và xem trước (previewAutoNotify) -> số "sẽ gửi" trên preview LUÔN KHỚP
  * số thật lúc gửi. Trả { decision:'send'|'skip', reason?, acct? }. Các reason bỏ qua:
- *   not_target | no_content | already | max_retries | delayed | no_account | auto_off | brand | backlog
+ *   not_target | already | max_retries | delayed | no_account | auto_off | brand | backlog
  * Check RẺ (trạng thái/nội dung/đã gửi/Delay) chạy TRƯỚC; chỉ đơn còn lọt mới resolve account (đắt hơn).
  */
 async function classifyForAuto(order, delayedMap) {
   if (order.statusCode !== 'not_sent') return { decision: 'skip', reason: 'not_target' }; // chỉ "Chưa báo"
-  // Chỉ tự gửi khi Basso ĐÃ soạn sẵn "ND báo hàng" (raw.content). Đơn trống ND -> bỏ qua.
-  if (!order.noiDungBaoHang || !String(order.noiDungBaoHang).trim()) return { decision: 'skip', reason: 'no_content' };
+  // Không còn yêu cầu Basso đã soạn sẵn "ND báo hàng" ở đây: notifyOne() luôn gọi
+  // refreshArrivedVnContent ngay trước khi gửi (fail-closed), nên đơn trống ND vẫn được thử gửi.
   const rec = getAutoRecord(autoKey(order));
   // Đã gửi (bot 'success' hoặc báo tay 'manual') -> không gửi lại. Hết lượt thử -> thôi.
   if (rec && (rec.status === 'success' || rec.status === 'manual')) return { decision: 'skip', reason: 'already' };
