@@ -9,7 +9,7 @@ const fetch = require('node-fetch');
 const express = require('express');
 const cors = require('cors');
 const config = require('./config');
-const { getOrders, getAllOrders, getStatusCounts, getTabUsers, fetchAllOrders, getArrivedItems, getOrderContent, updateOrderStatus, debugRawRows } = require('./bassoApi');
+const { getOrders, getAllOrders, getStatusCounts, getTabUsers, fetchAllOrders, getArrivedItems, getOrderContent, updateOrderStatus, debugRawRows, refreshArrivedVnContent } = require('./bassoApi');
 const shippingApi = require('./shippingApi');
 const shippingNotify = require('./shippingNotify');
 const shippingSendService = require('./shippingSendService');
@@ -771,7 +771,7 @@ app.get('/api/arrived-items', async (req, res) => {
 });
 
 // ---- Lấy RIÊNG nội dung báo hàng/ship của 1 đơn (fresh) — cho nút "Xem/Tải nội dung" ----
-// Khi danh sách (đã cache) chưa có ND của đơn, gọi trực tiếp Basso lấy đúng đơn. Read-only.
+// Khi danh sách (đã cache) chưa có ND của đơn, gọi trực tiếp Basso lấy đúng đơn.
 app.get('/api/order-content', async (req, res) => {
   try {
     const { customerId, dateInventory, phone } = req.query;
@@ -781,6 +781,22 @@ app.get('/api/order-content', async (req, res) => {
     // fresh=true: nút "Xem nội dung" phải thấy bản Basso mới nhất NGAY (vd đơn vừa về thêm sản
     // phẩm: 14 -> 18 món), không để SWR cache (TTL) che mất bằng bản cũ.
     const data = await getOrderContent({ customerId, dateInventory, phone, fresh: true });
+    // ND báo hàng CHƯA có (Basso chưa soạn) -> thử YÊU CẦU sinh lại, để NV thấy đúng nội dung sẽ
+    // được gửi thay vì nhìn ô trống rồi ngại bấm Gửi. Chỉ làm khi THỰC SỰ trống (không phải mỗi
+    // lần xem) để tránh ghi dữ liệu Basso không cần thiết; content_ship vẫn chỉ đọc như cũ (Basso
+    // không sinh lại field đó qua action này).
+    if (!data.noiDungBaoHang || !String(data.noiDungBaoHang).trim()) {
+      try {
+        const refreshed = await refreshArrivedVnContent({ customerId, dateInventory });
+        if (refreshed.content && String(refreshed.content).trim()) {
+          data.noiDungBaoHang = refreshed.content;
+          data.found = true;
+        }
+      } catch (_) {
+        // Sinh lại thất bại (vd Basso chưa có dữ liệu hàng về) -> giữ nguyên kết quả đọc cũ, để
+        // NV vẫn thấy "Basso chưa có nội dung" thay vì báo lỗi 500 chỉ vì bước thử thêm này.
+      }
+    }
     res.json({ ok: true, ...data });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
