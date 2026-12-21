@@ -69,3 +69,107 @@ test('history retry fetches new content instead of overriding with stored debt',
   await handler({ params: { id: 1 } }, { json() {}, status() { return this; } });
   assert.equal(opts.messageOverride, undefined);
 });
+
+function loadOrderContentHandler({ stored = '', refreshed = 'new debt', refreshError = null } = {}) {
+  const src = read('server/index.js');
+  const start = src.indexOf("app.get('/api/order-content'");
+  const end = src.indexOf('// ---- Báo hàng:');
+  const body = src.slice(start, end);
+  let handler;
+  const calls = { get: 0, refresh: 0 };
+  const ctx = {
+    app: { get: (_p, h) => { handler = h; } },
+    getOrderContent: async () => {
+      calls.get += 1;
+      return { found: !!String(stored).trim(), noiDungBaoHang: stored, noiDungBaoShip: 'ship text' };
+    },
+    refreshArrivedVnContent: async () => {
+      calls.refresh += 1;
+      if (refreshError) throw new Error(refreshError);
+      return { content: refreshed, contentShip: 'ship text' };
+    },
+  };
+  vm.runInNewContext(body, ctx);
+  return { handler, calls };
+}
+function mockRes() {
+  const out = { statusCode: 200, body: null };
+  return {
+    out,
+    status(code) { out.statusCode = code; return this; },
+    json(body) { out.body = body; return this; },
+  };
+}
+test('order-content keeps stored hang text unless the modal asks to regenerate', async () => {
+  const h = loadOrderContentHandler({ stored: 'old debt', refreshed: 'new debt' });
+  const res = mockRes();
+  await h.handler({ query: { customerId: '1', dateInventory: String(key.dateInventory) } }, res);
+  assert.equal(h.calls.refresh, 0);
+  assert.equal(res.out.body.noiDungBaoHang, 'old debt');
+});
+test('order-content refresh=1 regenerates hang text even when Basso already stored content', async () => {
+  const h = loadOrderContentHandler({ stored: 'Đã thanh toán: 0', refreshed: 'Đã thanh toán: 300,000' });
+  const res = mockRes();
+  await h.handler({ query: { customerId: '1', dateInventory: String(key.dateInventory), refresh: '1' } }, res);
+  assert.equal(h.calls.refresh, 1);
+  assert.equal(res.out.body.noiDungBaoHang, 'Đã thanh toán: 300,000');
+  assert.equal(res.out.body.noiDungBaoShip, 'ship text');
+});
+test('order-content still regenerates empty hang text for background fill', async () => {
+  const h = loadOrderContentHandler({ stored: '', refreshed: 'generated' });
+  const res = mockRes();
+  await h.handler({ query: { customerId: '1', dateInventory: String(key.dateInventory) } }, res);
+  assert.equal(h.calls.refresh, 1);
+  assert.equal(res.out.body.noiDungBaoHang, 'generated');
+});
+test('order-content refresh failure keeps the last stored hang text', async () => {
+  const h = loadOrderContentHandler({ stored: 'old debt', refreshError: 'Basso down' });
+  const res = mockRes();
+  await h.handler({ query: { customerId: '1', dateInventory: String(key.dateInventory), refresh: '1' } }, res);
+  assert.equal(res.out.statusCode, 200);
+  assert.equal(res.out.body.noiDungBaoHang, 'old debt');
+});
+async function runModalRefresh({ isShip, original, nextHang, nextShip }) {
+  const src = read('server/public/js/dashboard.js');
+  const body = src.slice(src.indexOf('  async function refreshContentIntoModal('), src.indexOf('  function closeModal()'));
+  const calls = [];
+  const ta = { value: original, dataset: { bassoContent: original }, disabled: false, placeholder: '', style: {} };
+  const warn = { style: {}, className: '', textContent: '' };
+  const order = { customerId: 1, dateInventory: key.dateInventory, phone: '09', noiDungBaoHang: original, noiDungBaoShip: original };
+  const ctx = {
+    URLSearchParams,
+    modalId: '1',
+    modalKind: isShip ? 'ship' : 'hang',
+    $: id => id === 'modalMsg' ? ta : id === 'modalStale' ? warn : null,
+    App: { api: async url => { calls.push(url); return { noiDungBaoHang: nextHang, noiDungBaoShip: nextShip }; }, toast() {} },
+    autoGrowMsg() {},
+    render() {},
+  };
+  vm.createContext(ctx);
+  vm.runInContext(body, ctx);
+  await ctx.refreshContentIntoModal(order, isShip, '1', original);
+  return { calls, ta, order };
+}
+test('hang modal asks Basso to regenerate content even when preview already has text', async () => {
+  const h = await runModalRefresh({
+    isShip: false,
+    original: 'Đã thanh toán: 0',
+    nextHang: 'Đã thanh toán: 300,000',
+    nextShip: '',
+  });
+  assert.equal(h.calls.length, 1);
+  assert.match(h.calls[0], /refresh=1/);
+  assert.equal(h.ta.value, 'Đã thanh toán: 300,000');
+  assert.equal(h.order.noiDungBaoHang, 'Đã thanh toán: 300,000');
+});
+test('ship modal only rereads content_ship and does not force hang regeneration', async () => {
+  const h = await runModalRefresh({
+    isShip: true,
+    original: 'ship old',
+    nextHang: 'hang new',
+    nextShip: 'ship new',
+  });
+  assert.equal(h.calls.length, 1);
+  assert.doesNotMatch(h.calls[0], /refresh=1/);
+  assert.equal(h.ta.value, 'ship new');
+});

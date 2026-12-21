@@ -774,18 +774,20 @@ app.get('/api/arrived-items', async (req, res) => {
 // Khi danh sách (đã cache) chưa có ND của đơn, gọi trực tiếp Basso lấy đúng đơn.
 app.get('/api/order-content', async (req, res) => {
   try {
-    const { customerId, dateInventory, phone } = req.query;
+    const { customerId, dateInventory, phone, refresh } = req.query;
     if (customerId == null || dateInventory == null) {
       return res.status(400).json({ ok: false, error: 'Cần customerId + dateInventory' });
     }
     // fresh=true: nút "Xem nội dung" phải thấy bản Basso mới nhất NGAY (vd đơn vừa về thêm sản
     // phẩm: 14 -> 18 món), không để SWR cache (TTL) che mất bằng bản cũ.
     const data = await getOrderContent({ customerId, dateInventory, phone, fresh: true });
-    // ND báo hàng CHƯA có (Basso chưa soạn) -> thử YÊU CẦU sinh lại, để NV thấy đúng nội dung sẽ
-    // được gửi thay vì nhìn ô trống rồi ngại bấm Gửi. Chỉ làm khi THỰC SỰ trống (không phải mỗi
-    // lần xem) để tránh ghi dữ liệu Basso không cần thiết; content_ship vẫn chỉ đọc như cũ (Basso
-    // không sinh lại field đó qua action này).
-    if (!data.noiDungBaoHang || !String(data.noiDungBaoHang).trim()) {
+    const hangEmpty = !data.noiDungBaoHang || !String(data.noiDungBaoHang).trim();
+    // refresh=1: modal báo hàng yêu cầu Basso TÍNH LẠI ND mỗi lần mở, kể cả khi đã có sẵn — công
+    // nợ/SP có thể đã đổi mà content cũ vẫn còn, nên ô xem trước phải khớp số sẽ gửi. Không truyền
+    // refresh (autoFill nền): chỉ sinh lại khi THỰC SỰ trống, tránh ghi Basso cho mọi dòng đã có ND.
+    // content_ship vẫn chỉ đọc như cũ (Basso không sinh lại field đó qua action này).
+    const forceRefresh = refresh === '1' || refresh === 'true';
+    if (forceRefresh || hangEmpty) {
       try {
         const refreshed = await refreshArrivedVnContent({ customerId, dateInventory });
         if (refreshed.content && String(refreshed.content).trim()) {
@@ -794,7 +796,8 @@ app.get('/api/order-content', async (req, res) => {
         }
       } catch (_) {
         // Sinh lại thất bại (vd Basso chưa có dữ liệu hàng về) -> giữ nguyên kết quả đọc cũ, để
-        // NV vẫn thấy "Basso chưa có nội dung" thay vì báo lỗi 500 chỉ vì bước thử thêm này.
+        // NV vẫn thấy bản đang có / "Basso chưa có nội dung" thay vì báo lỗi 500 chỉ vì bước này.
+        // Lúc GỬI thật vẫn fail-closed trong prepareMessage, không gửi bản cũ.
       }
     }
     res.json({ ok: true, ...data });

@@ -1026,10 +1026,12 @@
     const bg = $('modalBg');
     if (bg) bg.classList.add('show'); // hiện popup NGAY khi đã có nội dung
     autoGrowMsg();
-    // LUÔN đối chiếu nội dung MỚI NHẤT trên Basso (bỏ cache) khi mở modal:
-    //   - Chưa có ND -> lấy về đổ vào ô (như trước).
-    //   - ĐÃ có ND  -> so với bản mới; nếu LỆCH (vd khách về thêm sản phẩm, Basso soạn lại) thì
-    //                  cảnh báo + tự cập nhật ô soạn bằng bản mới (nếu người dùng chưa sửa tay).
+    // LUÔN đối chiếu nội dung MỚI NHẤT trên Basso khi mở modal:
+    //   - Báo hàng: yêu cầu Basso tính lại ND (refresh=1) để ô xem trước khớp công nợ/SP mới nhất,
+    //     kể cả khi đã có sẵn bản cũ.
+    //   - Báo ship: chỉ đọc content_ship (Basso không sinh lại field này).
+    //   - Chưa có ND -> lấy về đổ vào ô. ĐÃ có ND -> so với bản mới; nếu LỆCH thì cảnh báo +
+    //     tự cập nhật ô soạn bằng bản mới (nếu người dùng chưa sửa tay).
     // Bỏ qua đúng 1 trường hợp: báo ship mà đang trống (chưa tạo đơn ship, không có gì để tải).
     if (!(isShip && !current.trim())) refreshContentIntoModal(o, isShip, id, current);
     try {
@@ -1054,7 +1056,8 @@
     ta.style.height = 'auto';
     ta.style.height = ta.scrollHeight + 'px';
   }
-  // Lấy ND MỚI NHẤT của đơn từ Basso (bỏ cache) rồi đồng bộ vào modal đang mở.
+  // Lấy ND MỚI NHẤT của đơn từ Basso rồi đồng bộ vào modal đang mở.
+  // Báo hàng: yêu cầu Basso tính lại (refresh=1). Báo ship: chỉ đọc bản mới nhất.
   //  - `original` = nội dung ĐANG hiển thị lúc mở modal (từ danh sách, có thể là bản cache cũ).
   //  - Trống -> đổ nội dung lấy về vào ô (như trước).
   //  - Có sẵn & LỆCH so với bản mới -> hiện cảnh báo "ND lệch" + cập nhật ô (nếu chưa sửa tay).
@@ -1068,11 +1071,15 @@
     const hideWarn = () => { if (warn) warn.style.display = 'none'; };
     // Trống -> chặn ô + báo "đang lấy". Có sẵn -> kiểm tra NGẦM (không khoá ô), hiện dòng "đang kiểm tra".
     if (!hadContent && ta) { ta.placeholder = 'Đang lấy nội dung từ Basso…'; ta.disabled = true; }
-    else if (hadContent) showWarn('checking', 'Đang kiểm tra nội dung mới nhất trên Basso…');
+    else if (hadContent) showWarn('checking', isShip
+      ? 'Đang kiểm tra nội dung mới nhất trên Basso…'
+      : 'Đang tính lại nội dung mới nhất trên Basso…');
     try {
       const qs = new URLSearchParams({
         customerId: o.customerId ?? '', dateInventory: o.dateInventory ?? '', phone: o.phone || '',
       });
+      // Báo hàng: ép Basso sinh lại ND mỗi lần mở modal, để ô xem trước không giữ số tiền cũ.
+      if (!isShip) qs.set('refresh', '1');
       const res = await App.api(`/api/order-content?${qs.toString()}`);
       // Cập nhật đơn trong bộ nhớ dù modal đã đóng — lần mở sau đỡ phải gọi lại.
       o.noiDungBaoHang = res.noiDungBaoHang || "";
