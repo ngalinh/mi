@@ -291,6 +291,23 @@ app.put('/api/qr-enabled', async (req, res) => {
   proxyQrEnabled(req, res, 'PUT', true);
 });
 
+// ---- SĐT loại trừ không tự tạo mã QR chuyển khoản — forward xuống runner (nơi thực thi). ----
+async function proxyQrExcludePhones(req, res, method, useBody) {
+  try {
+    const { status, data } = await forwardAccounts(method, '/api/qr-exclude-phones', {
+      body: useBody ? req.body : undefined,
+    });
+    res.status(status).json(data);
+  } catch (e) {
+    res.status(504).json({ ok: false, error: `Không kết nối được local-runner: ${e.message}` });
+  }
+}
+app.get('/api/qr-exclude-phones', (req, res) => proxyQrExcludePhones(req, res, 'GET', false));
+app.put('/api/qr-exclude-phones', async (req, res) => {
+  if (await guardAdmin(req, res)) return;
+  proxyQrExcludePhones(req, res, 'PUT', true);
+});
+
 // ---- Bảng tra "tài khoản Zalo + Nhóm khách -> Tài khoản nhận" (QR chuyển khoản) ----
 // Server cloud không giữ cấu hình này; runner là nơi dùng lúc gửi nên cũng là nơi lưu.
 async function proxyQrBankMap(req, res, method, useBody) {

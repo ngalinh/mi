@@ -70,5 +70,10 @@ module.exports = {
     // File override bật/tắt (chỉnh qua UI Cài đặt -> Chế độ, PUT /api/qr-enabled) — ưu tiên
     // hơn QR_PAYMENT_ENABLED ở trên, có hiệu lực NGAY không cần restart. Xem qrEnabledStore.js.
     enabledFile: path.join(__dirname, '..', 'config', 'qr-enabled.json'),
+    // SĐT LOẠI TRỪ: không tự tạo QR cho các số này dù QR chuyển khoản đang bật (tin báo hàng
+    // vẫn gửi bình thường). File override (UI Cài đặt -> Chế độ, PUT /api/qr-exclude-phones) —
+    // ưu tiên hơn QR_EXCLUDE_PHONES trong .env. Xem qrExcludePhonesStore.js.
+    excludePhones: (process.env.QR_EXCLUDE_PHONES || '').split(',').map((s) => s.trim()).filter(Boolean),
+    excludePhonesFile: path.join(__dirname, '..', 'config', 'qr-exclude-phones.json'),
   },
 };

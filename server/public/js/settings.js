@@ -16,7 +16,7 @@
     if (p === 'syslog') loadSystemLog();
     if (p === 'shiptpl') loadShipTemplates();
     if (p === 'qrtest') loadQrTest();
-    if (p === 'mode') loadBankMap();
+    if (p === 'mode') { loadBankMap(); loadQrExcludePhones(); }
   });
 
   // ---------------- Nhân viên (lưu thật ở server: SQLite /api/staff) ----------------
@@ -1103,6 +1103,30 @@
     } catch (e) { App.toast(`❌ ${e.message}`, 6000); }
   }
 
+  // ---- SĐT loại trừ không gửi mã QR chuyển khoản ----
+  let qrExcludeLoaded = false;
+
+  async function loadQrExcludePhones() {
+    const input = $('qrExcludePhonesInput');
+    if (!input || qrExcludeLoaded) return;
+    try {
+      const r = await App.api('/api/qr-exclude-phones');
+      if (document.activeElement !== input) input.value = (r.excludePhones || []).join(', ');
+      qrExcludeLoaded = true;
+    } catch { /* offline -> giữ ô trống, thử lại lần sau mở tab */ }
+  }
+
+  async function saveQrExcludePhones() {
+    try {
+      const r = await App.api('/api/qr-exclude-phones', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ excludePhones: $('qrExcludePhonesInput').value }),
+      });
+      $('qrExcludePhonesInput').value = (r.excludePhones || []).join(', ');
+      App.toast('✅ Đã lưu danh sách SĐT loại trừ');
+    } catch (e) { App.toast(`❌ ${e.message}`, 6000); }
+  }
+
   async function loadHealth() {
     try {
       const h = await App.api('/api/health');
@@ -1158,6 +1182,8 @@
   { const qb = $('qrEnabledBadge'); if (qb) qb.addEventListener('click', toggleQrEnabled); }
   $('testPhonesSave').addEventListener('click', saveTestPhones);
   $('testPhonesInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveTestPhones(); });
+  { const b = $('qrExcludePhonesSave'); if (b) b.addEventListener('click', saveQrExcludePhones); }
+  { const i = $('qrExcludePhonesInput'); if (i) i.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveQrExcludePhones(); }); }
 
   // ---------------- Log thao tác & gửi — hiển thị kiểu TERMINAL (dùng lại /api/reports) ----------------
   const logTerm = $('logTerm');

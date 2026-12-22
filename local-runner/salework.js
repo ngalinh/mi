@@ -7,7 +7,7 @@ const path = require('path');
 const config = require('./config');
 const { prepareWithRetry } = require('./sendRecovery');
 const { waitUntil, waitControl, notBusy } = require('./bassoReady');
-const { shouldSendQr, normPhone } = require('../shared/qrPayment');
+const { shouldSendQr, normPhone, isTestPhone } = require('../shared/qrPayment');
 const bankMapStore = require('./bankMapStore');
 const { readQrControl, selectQrBank } = require('./qrBankControl');
 const SEARCH_SELECTOR = 'input[placeholder*="Tìm kiếm"], input[placeholder*="tìm kiếm"], input[placeholder*="Search"], input[type="search"]';
@@ -28,6 +28,7 @@ async function waitEntryReady(page) {
 }
 const testModeStore = require('./testModeStore');
 const qrEnabledStore = require('./qrEnabledStore');
+const qrExcludePhonesStore = require('./qrExcludePhonesStore');
 const accountsStore = require('./accountsStore');
 const { getPage, closeContext, withProfileLock } = require('./browser');
 
@@ -1174,7 +1175,12 @@ async function sendBaoHang({ profile = 'default', account, keyword, name, messag
       // làm fail tin báo hàng đã gửi thành công (xem ghi chú trong sendQrPayment).
       // Đọc lại mỗi lần gửi (không chỉ 1 lần lúc khởi động) -> bật/tắt qua UI Cài đặt -> Chế
       // độ có hiệu lực NGAY, không cần restart runner (xem qrEnabledStore.js).
-      if ((qrEnabledStore.get().enabled || forceQr) && message) {
+      const qrShouldRun = (qrEnabledStore.get().enabled || forceQr) && message;
+      // SĐT LOẠI TRỪ (Cài đặt -> Chế độ): bỏ qua tạo QR cho số này dù QR chuyển khoản đang bật —
+      // tin báo hàng vẫn gửi bình thường, chỉ riêng bước QR bị chặn. Xem qrExcludePhonesStore.js.
+      if (qrShouldRun && isTestPhone(keyword, qrExcludePhonesStore.get().excludePhones)) {
+        qrPayment = { sent: false, reason: 'SDT_LOAI_TRU', amount: null };
+      } else if (qrShouldRun) {
         // Hạn mức số tiền theo loại khách: "Khách Lẻ" gửi QR KHÔNG giới hạn số tiền; các loại
         // khách sỉ/CTV còn lại (Sỉ nhỏ/Sỉ vừa/Sỉ to/CTV...) vẫn áp mức cũ (QR_PAYMENT_MAX_AMOUNT,
         // mặc định 5 triệu). Dùng forceNhomKhach khi forceQr (nút "Gửi thử"), giống cách truyền

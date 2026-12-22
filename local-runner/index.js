@@ -16,6 +16,7 @@ const accountsStore = require('./accountsStore');
 const testModeStore = require('./testModeStore');
 const bankMapStore = require('./bankMapStore');
 const qrEnabledStore = require('./qrEnabledStore');
+const qrExcludePhonesStore = require('./qrExcludePhonesStore');
 const loginHistory = require('./loginHistory');
 const { checkLoggedIn } = require('./salework');
 const { checkLoggedInFb } = require('./facebook');
@@ -99,6 +100,24 @@ app.get('/api/qr-enabled', (req, res) => {
 app.put('/api/qr-enabled', (req, res) => {
   try {
     const next = qrEnabledStore.set(req.body?.enabled);
+    res.json({ ok: true, ...next });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+/** GET /api/qr-exclude-phones — danh sách SĐT loại trừ (không tự tạo QR) hiện tại. */
+app.get('/api/qr-exclude-phones', (req, res) => {
+  res.json({ ok: true, ...qrExcludePhonesStore.get() });
+});
+
+/**
+ * PUT /api/qr-exclude-phones — đổi danh sách SĐT loại trừ.
+ * body: { excludePhones?: string|string[] }. Ghi ra file -> hiệu lực NGAY.
+ */
+app.put('/api/qr-exclude-phones', (req, res) => {
+  try {
+    const next = qrExcludePhonesStore.set(req.body?.excludePhones);
     res.json({ ok: true, ...next });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });

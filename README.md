@@ -299,6 +299,13 @@ selector Facebook ở mục trên.
 - `Công nợ hàng đã về VN: 2,651,135` (khác dòng "Công nợ hàng chưa về VN" ngay dưới — không gửi QR
   theo số đó)
 
+**SĐT loại trừ — không gửi mã QR 🆕**: Cài đặt → **Chế độ** (nhóm "QR chuyển khoản") có ô nhập
+danh sách SĐT loại trừ, cách nhau bằng dấu phẩy. Các số này KHÔNG được tự tạo mã QR chuyển khoản
+dù QR chuyển khoản đang bật — tin báo hàng vẫn gửi bình thường, chỉ riêng bước tạo QR bị bỏ qua.
+So khớp không phân biệt định dạng (có/không `+84`, `84`, `0` ở đầu). Lưu runtime qua
+`PUT /api/qr-exclude-phones` (file `config/qr-exclude-phones.json`, ưu tiên hơn `QR_EXCLUDE_PHONES`
+trong `.env`), hiệu lực ngay không cần restart — xem `local-runner/qrExcludePhonesStore.js`.
+
 Chỉ tự gửi QR khi số tiền tìm được **lớn hơn 0 và dưới ngưỡng** (mặc định 5,000,000đ, đổi qua
 `QR_PAYMENT_MAX_AMOUNT`). Không tìm thấy số tiền, số tiền = 0, hoặc từ ngưỡng trở lên → bỏ qua
 bước QR (tin báo hàng vẫn gửi bình thường).
