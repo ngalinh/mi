@@ -1,5 +1,6 @@
 'use strict';
 const fs = require('fs');
+const sendTrace = require('../shared/sendTrace');
 const path = require('path');
 const http = require('http');
 const https = require('https');
@@ -740,13 +741,24 @@ async function findCustomerByOrderCode(orderCode) {
     return null;
   }
 
-  const { orders } = await getAllOrders({ days: config.basso.orderCodeLookupDays });
+  const { orders, total: totalInWindow } = await getAllOrders({ days: config.basso.orderCodeLookupDays });
   const scanList = orders.slice(0, config.basso.orderCodeLookupMaxRows);
-  return scanWithEarlyExit(scanList, config.basso.orderCodeLookupConcurrency, async (o) => {
+  const result = await scanWithEarlyExit(scanList, config.basso.orderCodeLookupConcurrency, async (o) => {
     const { items } = await getArrivedItems({ id: o.id, customerId: o.customerId, dateInventory: o.dateInventory });
     const hit = (items || []).some((it) => String(it.orderCode || '').trim() === code);
     return hit ? { customerName: o.customerName, phone: o.phone, customerId: o.customerId, dateInventory: o.dateInventory } : null;
   });
+  // CHẨN ĐOÁN not-found: không phân biệt được "mã đơn không tồn tại" với "mã đơn nằm ngoài cửa sổ
+  // quét" (orderCodeLookupDays/MaxRows) nếu không ghi lại kích thước cửa sổ lúc quét — ghi riêng,
+  // không đổi hành vi/return, để lần sau xem send-trace biết ngay có cần nới cửa sổ không.
+  if (!result) {
+    sendTrace.log('basso.order-code-lookup-miss', {
+      orderCode: code, windowDays: config.basso.orderCodeLookupDays,
+      totalInWindow, scannedRows: scanList.length, maxRows: config.basso.orderCodeLookupMaxRows,
+      cappedByMaxRows: totalInWindow > scanList.length,
+    });
+  }
+  return result;
 }
 
 // Nhóm trạng thái trên dashboard -> mã trạng thái Basso (để đếm & lọc server-side).

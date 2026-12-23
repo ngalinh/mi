@@ -1338,8 +1338,10 @@ app.get('/api/reports', async (req, res) => {
     const filters = { status, q, from, to, staff, sender, account, kind };
     const page = listReportPage({ limit, beforeId, ...filters });
     const items = page.items;
-    // Kênh hiển thị bám theo NỀN TẢNG tài khoản đã gửi (chuẩn hơn cột channel đã lưu — đúng cả
-    // report cũ chưa có channel): report gửi bằng 1 tài khoản Facebook -> chip 'facebook'.
+    // Kênh hiển thị: ƯU TIÊN cột channel đã lưu (đúng với lượt gửi THẬT — mọi report mới đều có).
+    // Chỉ suy theo NỀN TẢNG tài khoản khi report cũ thiếu channel (trước khi có cột này). Lưu ý:
+    // không được ưu tiên suy đoán theo tên tài khoản trước — 1 NV có thể có CẢ tài khoản Zalo lẫn
+    // Facebook trùng tên/key, suy nhầm sẽ gắn 'facebook' cho report Zalo thật (đã xảy ra).
     let fbIds = null;
     try {
       const accts = await getAccountsCached();
@@ -1354,7 +1356,7 @@ app.get('/api/reports', async (req, res) => {
     const items2 = fbIds
       ? items.map((r) => ({
         ...r,
-        channel: (r.zalo_account && fbIds.has(String(r.zalo_account).trim())) ? 'facebook' : (r.channel || 'zalo'),
+        channel: r.channel || ((r.zalo_account && fbIds.has(String(r.zalo_account).trim())) ? 'facebook' : 'zalo'),
       }))
       : items;
     res.json({ ok: true, stats: stats(filters), items: items2, total: page.total, nextCursor: page.nextCursor, facets: reportFacets() });
