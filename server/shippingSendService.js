@@ -369,23 +369,37 @@ async function sendShippingOne(order, opts = {}) {
       const fbLink = allowChannelSwitch ? getFbLink(fb.phone) : '';
       if (fbLink) {
         // SĐT khách hàng thật lại có link Facebook trong Danh bạ (khách thực ra báo qua FB, không
-        // phải Zalo — chính là trường hợp gốc gây fail) -> gửi Facebook thay vì thử lại Zalo (thử
-        // lại Zalo với SĐT này gần như chắc chắn cũng lỗi KHONG_THAY_HOI_THOAI).
+        // phải Zalo — chính là trường hợp gốc gây fail) -> ưu tiên gửi Facebook trước.
         console.log(`[shipping-notify] SĐT người nhận ${order.phone} không có hội thoại Zalo -> tra mã đơn ra khách hàng "${fb.customerName || '?'}" (${fb.phone}) có link Facebook -> gửi qua Facebook thay vì Zalo.`);
         const fbResolved = await once('fallback-facebook', () => resolveForOrder(resolverOrder(fb.phone), { ...opts, channel: 'facebook' }));
+        const fbMatchName = getZaloName(fb.phone) || fb.customerName || matchName;
         if (fbResolved.skip) {
           result = { ok: false, error: 'Chưa có tài khoản Facebook được gán cho nhân viên để báo khách hàng thật.' };
         } else {
-          const fbMatchName = getZaloName(fb.phone) || fb.customerName || matchName;
           const retryResult = await sendFacebookWithFallback(sendBaoHangFb, fbResolved, {
             traceId, profile: fbResolved.profile || 'default', fbLink, keyword: fb.phone, name: fbMatchName, message: built.message,
           });
           if (retryResult.deferred || retryResult.stopped) return retryResult;
-          resolved.channel = 'facebook';
-          resolved.account = fbResolved.account;
-          resolved.profile = fbResolved.profile;
-          result = retryResult;
-          fallback = fb;
+          if (retryResult.ok) {
+            resolved.channel = 'facebook';
+            resolved.account = fbResolved.account;
+            resolved.profile = fbResolved.profile;
+            result = retryResult;
+            fallback = fb;
+          } else {
+            // Facebook lỗi (link hỏng/khách chặn/Messenger đổi giao diện...) -> KHÔNG bỏ cuộc ngay:
+            // khách có thể vẫn có hội thoại Zalo thật dù Danh bạ có lưu link FB -> thử thêm 1 lần
+            // qua Zalo với đúng SĐT khách hàng thật trước khi chịu thua, cho đủ "mọi trường hợp".
+            console.log(`[shipping-notify] Facebook lỗi (${retryResult.error}) cho "${fb.customerName || '?'}" (${fb.phone}) -> thử thêm qua Zalo.`);
+            const zaloRetry = await trySendZalo(resolved, fb.phone, fbMatchName, built.message, traceId);
+            if (zaloRetry.deferred || zaloRetry.stopped) return zaloRetry;
+            if (zaloRetry.ok) {
+              result = zaloRetry;
+              fallback = fb;
+            } else {
+              result = { ...retryResult, error: `${retryResult.error}; Thử lại Zalo cho "${fb.customerName || '?'}" (${fb.phone}) cũng lỗi: ${zaloRetry.error}` };
+            }
+          }
         }
       } else {
         const fbZaloName = getZaloName(fb.phone);
